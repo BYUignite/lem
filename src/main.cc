@@ -13,6 +13,7 @@ int main() {
     //    cout << endl << lem.cells[i]->mixf;
 
     lem.tripletMap(3,12);
+    auto [istart, ne] = lem.sampleEddy();
 
     return 0;
 }
