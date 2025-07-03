@@ -15,12 +15,16 @@ class LEM {
 
     public: 
 
-        size_t                             ngrd;        ///< number of grid cells
-        double                             Ldomain;     ///< domain length
-        std::vector<std::shared_ptr<cell>> cells;       ///< array of pointers to cells
+        size_t                                 ngrd;        ///< number of grid cells
+        double                                 Ldomain;     ///< domain length
+        double                                 dx;          ///< dx = Ldomain / ngrd
+        std::vector<std::shared_ptr<cell>>     cells;       ///< array of pointers to cells
 
-        std::uniform_real_distribution<double> rand01; ///< random on [0,1]; call as rand01(MT);
-        std::mt19937                           MT;     ///< Mersenne Twister random number generator
+        std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
+        std::mt19937                           MT;          ///< Mersenne Twister random number generator
+
+        double                                 eta;         ///< smallest eddy
+        double                                 Li;          ///< largest eddy
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
@@ -35,7 +39,7 @@ class LEM {
     
     public: 
     
-        LEM(size_t _ngrd, double _Ldomain);
+        LEM(size_t _ngrd, double _Ldomain, double _eta, double _Li);
 
         ~LEM(){}
 

@@ -1,18 +1,27 @@
 
 #include "lem.h"
 #include <iostream>
+#include <cmath>
 
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-LEM::LEM(size_t _ngrd, double _Ldomain) :
+LEM::LEM(size_t _ngrd, double _Ldomain, double _eta, double _Li) :
     ngrd(_ngrd),
     Ldomain(_Ldomain),
+    eta(_eta),
+    Li(_Li),
+    dx(Ldomain/ngrd),
     cells(vector<shared_ptr<cell>>(ngrd)),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
     //----------- set cells
+
+    if(ngrd < 6) {
+        cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
+        exit(0);
+    }
 
     double dx = Ldomain / ngrd;
     for(size_t i=0; i<ngrd; i++) 
@@ -67,15 +76,39 @@ void LEM::tripletMap(size_t istart, size_t ntm) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Sample an eddy position (cell index) and size (in cells), which is a multiple of three.
+// Sample an eddy position (cell index) and size (in cells)
+// The eddy size will be a multiple of 3, and >= 6.
 // @return a tuple of the starting index, and number of cells in the eddy.
 
 tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 
-    uniform_int_distribution<> randi(1, (ngrd-ngrd%3)/3);
-    size_t ncellsInEddy = randi(MT)*3;
+    //------------- eddy size
 
-    randi = uniform_int_distribution<>(0, ngrd-ncellsInEddy);
+    static double m53 = -5.0/3.0;
+    static double m35 = -3.0/5.0;
+    static double coef = 5.0/3.0/(pow(eta,m53) - pow(Li,m53));
+    static double eta_m53 = pow(eta,-5.0/3.0);
+
+    size_t ncellsInEddy = 0;
+    while(ncellsInEddy < 6) {                        // loop not needed
+        double r = rand01(MT);
+        double l = pow(eta_m53 + m53*r/coef, m35);   // sampled eddy size
+
+        //-------- convert l to number of cells as multiple of 3
+
+        ncellsInEddy = round(l/dx);
+        size_t slop = ncellsInEddy % 3;
+        if(slop == 1)                   // round down
+            ncellsInEddy--;
+        else if (slop == 2)             // round up
+            ncellsInEddy++;
+        if(ncellsInEddy > ngrd)
+            ncellsInEddy-=3;
+    }
+
+    //------------- eddy position
+
+    uniform_int_distribution<> randi(0, ngrd-ncellsInEddy);
     size_t eddyLeftCell = randi(MT);
 
     return {eddyLeftCell, ncellsInEddy};
