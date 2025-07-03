@@ -11,12 +11,15 @@ using namespace std;
 // @param _Li         integral length, largest eddy size (m)
 // @param _k          turbulent kinetic energy (m2/s2)
 // @param _nu         kinematic viscosity (m2/s)
+// @param _trun       run time (s)
 // @param _N_eta      model parameter (-)
 // @param _C_lambda   model parameter (-)
 
-LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, double _N_eta, double _C_lambda) : 
+LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, 
+         double _trun, double _N_eta, double _C_lambda) : 
     Ldomain(_Ldomain),
     Li(_Li),
+    trun(_trun),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
     //-----------
@@ -30,6 +33,13 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, double _N_eta, doub
 
     cout << endl << "ngrd = " << ngrd;
 
+    //----------- set grid
+
+    xgrid.resize(ngrd);
+    xgrid[0] = 0.5*dx;
+    for(size_t i=1; i<ngrd; i++)
+        xgrid[i] = xgrid[i-1] + dx;
+
     //----------- set cells
 
     cells = vector<shared_ptr<cell>>(ngrd);
@@ -39,13 +49,13 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, double _N_eta, doub
         exit(0);
     }
 
-    double dx = Ldomain / ngrd;
-    for(size_t i=0; i<ngrd; i++) 
-        cells[i] = make_shared<cell>(cell(i*dx, i));
-        //if(i<ngrd/2)
-        //    cells[i] = make_shared<cell>(cell(i*dx, 0.0));
-        //else
-        //    cells[i] = make_shared<cell>(cell(i*dx, 1.0));
+    for(size_t i=0; i<ngrd; i++) {
+        //cells[i] = make_shared<cell>(cell(i));
+        if(i<ngrd/2)
+            cells[i] = make_shared<cell>(cell(0.0));
+        else
+            cells[i] = make_shared<cell>(cell(1.0));
+    }
 
     //----------- set random generator
 
@@ -150,3 +160,5 @@ double LEM::sampleEddyTime() {
     double r = rand01(MT);
     return time + -log(r)/eddyRate;
 }
+
+////////////////////////////////////////////////////////////////////////////////

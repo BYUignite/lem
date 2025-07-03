@@ -27,7 +27,10 @@ class LEM {
         double                                 Li;          ///< largest eddy
         double                                 eddyRate;    ///< lambda * Ldomain
 
+        double                                 trun;        ///< simulation run time
         double                                 time;        ///< current simulation time
+
+        std::vector<double>                    xgrid;       ///< grid center locations
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
@@ -42,7 +45,8 @@ class LEM {
     
     public: 
     
-        LEM(double _Ldomain, double _Li, double _k, double _nu, double _N_eta, double _C_lambda);
+        LEM(double _Ldomain, double _Li, double _k, double _nu, 
+            double _trun, double _N_eta, double _C_lambda);
 
         ~LEM(){}
 

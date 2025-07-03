@@ -9,7 +9,6 @@ class cell {
 
     public: 
 
-        double xgrd;
         double mixf;
 
 
@@ -22,7 +21,7 @@ class cell {
     public: 
     
         cell(){};
-        cell(double _xgrd, double _mixf) : xgrd(_xgrd), mixf(_mixf) {};
+        cell(double _mixf) : mixf(_mixf) {};
 
          ~cell(){}
 
