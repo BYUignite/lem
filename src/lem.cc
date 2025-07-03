@@ -90,7 +90,7 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
     static double eta_m53 = pow(eta,-5.0/3.0);
 
     size_t ncellsInEddy = 0;
-    while(ncellsInEddy < 6) {                        // loop not needed
+    while(ncellsInEddy < 6) {
         double r = rand01(MT);
         double l = pow(eta_m53 + m53*r/coef, m35);   // sampled eddy size
 
