@@ -25,6 +25,9 @@ class LEM {
 
         double                                 eta;         ///< smallest eddy
         double                                 Li;          ///< largest eddy
+        double                                 eddyRate;    ///< lambda * Ldomain
+
+        double                                 time;        ///< current simulation time
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
@@ -39,7 +42,7 @@ class LEM {
     
     public: 
     
-        LEM(size_t _ngrd, double _Ldomain, double _eta, double _Li);
+        LEM(double _Ldomain, double _Li, double _k, double _nu, double _N_eta, double _C_lambda);
 
         ~LEM(){}
 

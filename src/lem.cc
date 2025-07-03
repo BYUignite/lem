@@ -6,17 +6,33 @@
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
+// Constructor
+// @param _Ldomain    domain size (m)
+// @param _Li         integral length, largest eddy size (m)
+// @param _k          turbulent kinetic energy (m2/s2)
+// @param _nu         kinematic viscosity (m2/s)
+// @param _N_eta      model parameter (-)
+// @param _C_lambda   model parameter (-)
 
-LEM::LEM(size_t _ngrd, double _Ldomain, double _eta, double _Li) :
-    ngrd(_ngrd),
+LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, double _N_eta, double _C_lambda) : 
     Ldomain(_Ldomain),
-    eta(_eta),
     Li(_Li),
-    dx(Ldomain/ngrd),
-    cells(vector<shared_ptr<cell>>(ngrd)),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
+    //-----------
+
+    double up = sqrt(2.0/3.0*_k);
+    double Re = up*Li/_nu;
+    eta = _N_eta * Li / pow(Re, 3.0/4.0);
+
+    ngrd = ceil(Ldomain / (eta/6));
+    dx = Ldomain / ngrd;             // nominally eta/6, slightly less, to within 1/ngrd depending on truncation
+
+    cout << endl << "ngrd = " << ngrd;
+
     //----------- set cells
+
+    cells = vector<shared_ptr<cell>>(ngrd);
 
     if(ngrd < 6) {
         cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
@@ -31,9 +47,20 @@ LEM::LEM(size_t _ngrd, double _Ldomain, double _eta, double _Li) :
         //else
         //    cells[i] = make_shared<cell>(cell(i*dx, 1.0));
 
+    //----------- set random generator
+
     int seed = -33;
     random_device rd;
     MT = seed<0 ? mt19937(rd()) : mt19937(seed);
+
+    //----------- set eddyRate
+
+    eddyRate = 54.0/5.0*_nu*Re / 
+               (_C_lambda*Li*Li*Li) * 
+               (pow(Li/eta, 5.0/3.0)-1.0) / 
+               (1.0-pow(eta/Li,4.0/3.0)) *
+               Ldomain;
+
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -120,6 +147,6 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 
 double LEM::sampleEddyTime() {
 
-    return 0.0;
-
+    double r = rand01(MT);
+    return time + -log(r)/eddyRate;
 }
