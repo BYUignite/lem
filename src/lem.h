@@ -2,9 +2,10 @@
 
 #include <vector>
 #include <memory>
-#include "cell.h"
 #include <tuple>
 #include <random>
+
+#include "cell.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -49,5 +50,4 @@ class LEM {
             double _trun, double _N_eta, double _C_lambda);
 
         ~LEM(){}
-
 };

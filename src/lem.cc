@@ -3,6 +3,8 @@
 #include <iostream>
 #include <cmath>
 
+#include "cell_scalar.h"
+
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -50,12 +52,23 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
     }
 
     for(size_t i=0; i<ngrd; i++) {
-        //cells[i] = make_shared<cell>(cell(i));
+        //cells[i] = make_shared<cell_scalar>(cell_scalar(i));
         if(i<ngrd/2)
-            cells[i] = make_shared<cell>(cell(0.0));
+            cells[i] = make_shared<cell_scalar>(cell_scalar(0.0));
         else
-            cells[i] = make_shared<cell>(cell(1.0));
+            cells[i] = make_shared<cell_scalar>(cell_scalar(1.0));
     }
+
+    //----------- set cell connectivity
+
+    cells[0]->lo = nullptr;
+    cells[0]->hi = cells[1];
+    for(size_t i=1; i<ngrd-1; i++) {
+        cells[i]->lo = cells[i-1];
+        cells[i]->hi = cells[i+1];
+    }    
+    cells[ngrd-1]->lo = cells[ngrd-2];
+    cells[ngrd-1]->hi = nullptr;
 
     //----------- set random generator
 
@@ -107,9 +120,18 @@ void LEM::tripletMap(size_t istart, size_t ntm) {
     for(size_t i=2;  i<ntm; i+=3, j++)
         bkp[j] = cells[i+istart];
 
-    for(size_t i=0; i<ntm; i++)
-        cells[i+istart] = bkp[i];
+    copy(bkp.begin(), bkp.end(), cells.begin()+istart);
 
+    //----------- update cell connectivity
+
+    cells[istart]->lo = istart==0 ? nullptr : cells[istart-1];
+    cells[istart]->hi = cells[istart+1];
+    for(size_t i=istart+1; i<istart+ntm-1; i++) {
+        cells[i]->lo = cells[i-1];
+        cells[i]->hi = cells[i+1];
+    }
+    cells[istart+ntm-1]->lo = cells[istart+ntm-2];
+    cells[istart+ntm-1]->hi = istart+ntm-1==ngrd-1 ? nullptr : cells[istart+ntm];
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -162,3 +184,4 @@ double LEM::sampleEddyTime() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+

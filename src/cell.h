@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 class cell {
@@ -9,20 +11,16 @@ class cell {
 
     public: 
 
-        double mixf;
-
+        std::shared_ptr<cell> lo;      ///< pointer to lower neighbor
+        std::shared_ptr<cell> hi;      ///< pointer to upper neighbor
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     public:
 
+
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
-    
-        cell(){};
-        cell(double _mixf) : mixf(_mixf) {};
-
-         ~cell(){}
 
 };
