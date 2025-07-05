@@ -7,7 +7,7 @@
 add_executable(lem.x)
 target_sources(lem.x PRIVATE main.cc
                              lem.cc
-                             cell_scalar.cc)
+                             data_scalar.cc)
 
 set_property(TARGET lem.x PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)  # adds LC_RPATH to executable
 

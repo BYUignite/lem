@@ -1,0 +1,46 @@
+#include "data_scalar.h"
+
+using namespace std;
+
+////////////////////////////////////////////////////////////////////////////////
+
+data_scalar::data_scalar(size_t _ngrd, double _dx) : 
+    data(_ngrd, _dx),
+    mixf(vector<double>(ngrd,0.0)),
+    flux_mixf(vector<double>(ngrd+1,0.0)) {
+
+    rates.resize(ngrd);
+
+    for(size_t i=0; i<ngrd; i++)
+        mixf[i] = i < ngrd/2 ? 0.0 : 1.0;
+} 
+
+////////////////////////////////////////////////////////////////////////////////
+// set flux cell faces
+// 0   1   2   3   4
+// | * | * | * | * |
+//   0   1   2   3 
+
+void data_scalar::setFlux() {
+
+    flux_mixf[0] = -D*(mixf[I[0]] - mixf_bclo)/(0.5*dx);
+    for(size_t i=1; i<ngrd-1; i++)
+        flux_mixf[i] = -D*(mixf[I[i]]-mixf[I[i-1]])/dx;
+    flux_mixf[ngrd-1] = -D*(mixf_bchi - mixf[I[ngrd-1]])/(0.5*dx);
+
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// set dmixf/dt at each cell on the physical ordered grid
+// rate computed at point i should be applied to cell I[i]
+// 0   1   2   3   4
+// | * | * | * | * |
+//   0   1   2   3 
+
+void data_scalar::setRates() {
+
+    setFlux();
+    for(size_t i=0; i<ngrd; i++)
+        rates[i] = (flux_mixf[i+1] - flux_mixf[i])/dx;
+
+}

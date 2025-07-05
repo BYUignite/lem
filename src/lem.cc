@@ -3,7 +3,7 @@
 #include <iostream>
 #include <cmath>
 
-#include "cell_scalar.h"
+#include "data_scalar.h"
 
 using namespace std;
 
@@ -31,9 +31,11 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
     eta = _N_eta * Li / pow(Re, 3.0/4.0);
 
     ngrd = ceil(Ldomain / (eta/6));
-    dx = Ldomain / ngrd;             // nominally eta/6, slightly less, to within 1/ngrd depending on truncation
-
-    cout << endl << "ngrd = " << ngrd;
+    if(ngrd < 6) {
+        cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
+        exit(0);
+    }
+    dx = Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
 
     //----------- set grid
 
@@ -42,38 +44,9 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
     for(size_t i=1; i<ngrd; i++)
         xgrid[i] = xgrid[i-1] + dx;
 
-    //----------- set cells
+    //----------- set ldata
 
-    cell::dx = dx;               // set static member
-    cell::ncells = ngrd;         // set static member
-
-    cells = vector<shared_ptr<cell>>(ngrd);
-
-    if(ngrd < 6) {
-        cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
-        exit(0);
-    }
-
-    for(size_t i=0; i<ngrd; i++) {
-        //cells[i] = make_shared<cell_scalar>(cell_scalar(i));
-        if(i<ngrd/2)
-            cells[i] = make_shared<cell_scalar>(cell_scalar(i, 0.0));
-        else
-            cells[i] = make_shared<cell_scalar>(cell_scalar(i, 1.0));
-    }
-
-    cells[0]->setSizes();               // set sizes of static members
-
-    //----------- set cell connectivity
-
-    cells[0]->lo = nullptr;
-    cells[0]->hi = cells[1];
-    for(size_t i=1; i<ngrd-1; i++) {
-        cells[i]->lo = cells[i-1];
-        cells[i]->hi = cells[i+1];
-    }    
-    cells[ngrd-1]->lo = cells[ngrd-2];
-    cells[ngrd-1]->hi = nullptr;
+    ldata = make_shared<data_scalar>(data_scalar(ngrd, dx));
 
     //----------- set random generator
 
@@ -116,28 +89,17 @@ void LEM::tripletMap(size_t istart, size_t ntm) {
     }
 
     size_t j=0;
-    vector<shared_ptr<cell>> bkp(ntm);
+    vector<size_t> bkp(ntm);
 
     for(size_t i=0;  i<ntm; i+=3, j++)
-        bkp[j] = cells[i+istart];
-    for(int i=ntm-2; i>0;   i-=3, j++)
-        bkp[j] = cells[i+istart];
+        bkp[j] = ldata->I[i+istart];
+    for(int i=ntm-2; i>0;   i-=3, j++)       // int not size_t!
+        bkp[j] = ldata->I[i+istart];
     for(size_t i=2;  i<ntm; i+=3, j++)
-        bkp[j] = cells[i+istart];
+        bkp[j] = ldata->I[i+istart];
 
-    copy(bkp.begin(), bkp.end(), cells.begin()+istart);
+    copy(bkp.begin(), bkp.end(), ldata->I.begin()+istart);
 
-    //----------- update cell connectivity
-
-    cells[istart]->lo = istart==0 ? nullptr : cells[istart-1];
-    cells[istart]->hi = cells[istart+1];
-    for(size_t i=istart+1; i<istart+ntm-1; i++) {
-        cells[i]->lo = cells[i-1];
-        cells[i]->hi = cells[i+1];
-        cells[i]->ime = i;
-    }
-    cells[istart+ntm-1]->lo = cells[istart+ntm-2];
-    cells[istart+ntm-1]->hi = istart+ntm-1==ngrd-1 ? nullptr : cells[istart+ntm];
 }
 
 ////////////////////////////////////////////////////////////////////////////////

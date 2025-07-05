@@ -5,8 +5,7 @@
 #include <tuple>
 #include <random>
 
-#include "cell.h"
-
+#include "data.h"
 ////////////////////////////////////////////////////////////////////////////////
 
 class LEM {
@@ -15,11 +14,10 @@ class LEM {
     //////////////////// DATA MEMBERS //////////////////////
 
     public: 
-
         size_t                                 ngrd;        ///< number of grid cells
         double                                 Ldomain;     ///< domain length
         double                                 dx;          ///< dx = Ldomain / ngrd
-        std::vector<std::shared_ptr<cell>>     cells;       ///< array of pointers to cells
+        std::shared_ptr<data>                  ldata;       ///< lem data object (parent with child)
 
         std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
         std::mt19937                           MT;          ///< Mersenne Twister random number generator
@@ -36,7 +34,6 @@ class LEM {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     public:
-
         void tripletMap(size_t istart, size_t ntm);
         std::tuple<size_t, size_t> sampleEddyLocationSize();
         double sampleEddyTime();
@@ -45,7 +42,6 @@ class LEM {
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
-    
         LEM(double _Ldomain, double _Li, double _k, double _nu, 
             double _trun, double _N_eta, double _C_lambda);
 
