@@ -44,6 +44,9 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
 
     //----------- set cells
 
+    cell::dx = dx;               // set static member
+    cell::ncells = ngrd;         // set static member
+
     cells = vector<shared_ptr<cell>>(ngrd);
 
     if(ngrd < 6) {
@@ -54,10 +57,12 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
     for(size_t i=0; i<ngrd; i++) {
         //cells[i] = make_shared<cell_scalar>(cell_scalar(i));
         if(i<ngrd/2)
-            cells[i] = make_shared<cell_scalar>(cell_scalar(0.0));
+            cells[i] = make_shared<cell_scalar>(cell_scalar(i, 0.0));
         else
-            cells[i] = make_shared<cell_scalar>(cell_scalar(1.0));
+            cells[i] = make_shared<cell_scalar>(cell_scalar(i, 1.0));
     }
+
+    cells[0]->setSizes();               // set sizes of static members
 
     //----------- set cell connectivity
 
@@ -129,6 +134,7 @@ void LEM::tripletMap(size_t istart, size_t ntm) {
     for(size_t i=istart+1; i<istart+ntm-1; i++) {
         cells[i]->lo = cells[i-1];
         cells[i]->hi = cells[i+1];
+        cells[i]->ime = i;
     }
     cells[istart+ntm-1]->lo = cells[istart+ntm-2];
     cells[istart+ntm-1]->hi = istart+ntm-1==ngrd-1 ? nullptr : cells[istart+ntm];
