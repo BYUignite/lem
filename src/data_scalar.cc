@@ -1,4 +1,7 @@
 #include "data_scalar.h"
+#include "yaml-cpp/yaml.h"
+
+#include <iostream>
 
 using namespace std;
 
@@ -13,6 +16,14 @@ data_scalar::data_scalar(size_t _ngrd, double _dx) :
 
     for(size_t i=0; i<ngrd; i++)
         mixf[i] = i < ngrd/2 ? 0.0 : 1.0;
+
+    //-------- read input parameters
+
+    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
+
+    D = inputFile["case_data"]["D"].as<double>();  // diffusivity (m2/s)
+    mixf_bclo = inputFile["case_data"]["mixf_bclo"].as<double>();  // left boundary condition
+    mixf_bchi = inputFile["case_data"]["mixf_bchi"].as<double>();  // right boundary condition
 } 
 
 ////////////////////////////////////////////////////////////////////////////////

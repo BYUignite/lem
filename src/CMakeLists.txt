@@ -11,4 +11,10 @@ target_sources(lem.x PRIVATE main.cc
 
 set_property(TARGET lem.x PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)  # adds LC_RPATH to executable
 
+find_library(YAML yaml-cpp)
+
+target_include_directories(lem.x PRIVATE "$ENV{CONDA_PREFIX}/include")
+
+target_link_libraries(lem.x ${YAML})
+
 install(TARGETS lem.x DESTINATION "${PROJECT_SOURCE_DIR}/run")

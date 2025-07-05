@@ -10,9 +10,9 @@ class data_scalar : public data {
 
     public: 
         std::vector<double> mixf;               ///< scalar data (mixture fraction)
-        double              mixf_bclo = 0.0;    ///< left boundary condition
-        double              mixf_bchi = 1.0;    ///< right boundary condition
-        double              D = 1.0;            ///< diffusivity (m2/s)
+        double              mixf_bclo = 0.0;    ///< left boundary condition, reset from input file
+        double              mixf_bchi = 1.0;    ///< right boundary condition, reset from input file
+        double              D = 1.0;            ///< diffusivity (m2/s), reset from input file
 
     private: 
         std::vector<double> flux_mixf;
