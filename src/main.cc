@@ -21,11 +21,13 @@ int main() {
     double N_eta    = inputFile["params"]["N_eta"].as<double>();    // T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
     double C_lambda = inputFile["params"]["C_lambda"].as<double>(); // ibid.
 
-    LEM lem(Ldomain, Li, k, nu, trun, N_eta, C_lambda);
+    //////////////////////////////
+
+    LEM lem(Ldomain, Li, k, nu, N_eta, C_lambda);
 
     //////////////////////////////
 
-    lem.tripletMap(3,12);
+    lem.solve(trun);
 
     return 0;
 }

@@ -18,10 +18,9 @@ using namespace std;
 // @param _C_lambda   model parameter (-)
 
 LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, 
-         double _trun, double _N_eta, double _C_lambda) : 
+         double _N_eta, double _C_lambda) : 
     Ldomain(_Ldomain),
     Li(_Li),
-    trun(_trun),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
     //-----------
@@ -81,21 +80,21 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
 // 0   3   6   9 | 1   4   7   10 | 2  5   8  11
 // 0   3   6   9 | 10  7   4    1 | 2  5   8  11
 
-void LEM::tripletMap(size_t istart, size_t ntm) {
+void LEM::tripletMap(size_t istart, size_t nEddy) {
 
-    if(ntm %3 != 0) {
-        cout << endl << "Error: LEM::tripletMap ntm must be a multiple of 3" << endl;
+    if(nEddy %3 != 0) {
+        cout << endl << "Error: LEM::tripletMap nEddy must be a multiple of 3" << endl;
         exit(0);
     }
 
     size_t j=0;
-    vector<size_t> bkp(ntm);
+    vector<size_t> bkp(nEddy);
 
-    for(size_t i=0;  i<ntm; i+=3, j++)
+    for(size_t i=0;  i<nEddy; i+=3, j++)
         bkp[j] = ldata->I[i+istart];
-    for(int i=ntm-2; i>0;   i-=3, j++)       // int not size_t!
+    for(int i=nEddy-2; i>0;   i-=3, j++)       // int not size_t!
         bkp[j] = ldata->I[i+istart];
-    for(size_t i=2;  i<ntm; i+=3, j++)
+    for(size_t i=2;  i<nEddy; i+=3, j++)
         bkp[j] = ldata->I[i+istart];
 
     copy(bkp.begin(), bkp.end(), ldata->I.begin()+istart);
@@ -116,29 +115,29 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
     static double coef = 5.0/3.0/(pow(eta,m53) - pow(Li,m53));
     static double eta_m53 = pow(eta,-5.0/3.0);
 
-    size_t ncellsInEddy = 0;
-    while(ncellsInEddy < 6) {
+    size_t nEddy = 0;
+    while(nEddy < 6) {
         double r = rand01(MT);
         double l = pow(eta_m53 + m53*r/coef, m35);   // sampled eddy size
 
         //-------- convert l to number of cells as multiple of 3
 
-        ncellsInEddy = round(l/dx);
-        size_t slop = ncellsInEddy % 3;
+        nEddy = round(l/dx);
+        size_t slop = nEddy % 3;
         if(slop == 1)                   // round down
-            ncellsInEddy--;
+            nEddy--;
         else if (slop == 2)             // round up
-            ncellsInEddy++;
-        if(ncellsInEddy > ngrd)
-            ncellsInEddy-=3;
+            nEddy++;
+        if(nEddy > ngrd)
+            nEddy-=3;
     }
 
     //------------- eddy position
 
-    uniform_int_distribution<> randi(0, ngrd-ncellsInEddy);
+    uniform_int_distribution<> randi(0, ngrd-nEddy);
     size_t eddyLeftCell = randi(MT);
 
-    return {eddyLeftCell, ncellsInEddy};
+    return {eddyLeftCell, nEddy};
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -153,3 +152,26 @@ double LEM::sampleEddyTime() {
 
 ////////////////////////////////////////////////////////////////////////////////
 
+void LEM::solve(double trun) {
+
+    double tnextEE = sampleEddyTime();
+
+    while(tnextEE <= trun) {
+
+        advanceODEsystem(tnextEE-time);
+        auto [iStartEddy, nEddy] = sampleEddyLocationSize();
+        tripletMap(iStartEddy, nEddy);
+
+        time = tnextEE;
+        tnextEE = sampleEddyTime();
+    }
+
+    if(tnextEE > trun)
+        advanceODEsystem(trun-time);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+void LEM::advanceODEsystem(double dtAdvance) {
+
+}

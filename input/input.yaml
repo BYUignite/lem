@@ -1,0 +1,13 @@
+params:
+  Ldomain:   0.01     # domain length (m)
+  Li:        0.01     # integral scale (m)
+  k:         25.0     # turbulent kinetic energy (m2/s2)
+  nu:        1.5E-5   # kinematic viscosity (m2/s)
+  trun:      1.0      # run time (s)
+  N_eta:     10.76    # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
+  C_lambda:  15       # tuned model parameter ibid.
+
+case_data:            # case specific parameters (see data_*.cc)
+  D:         1.0      # scalar diffusivity
+  mixf_bclo: 0.0      # left boundary condition
+  mixf_bchi: 0.0      # right boundary condition
