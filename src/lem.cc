@@ -158,6 +158,7 @@ void LEM::solve(double trun) {
     double tnextEE = sampleEddyTime();
 
     while(tnextEE <= trun) {
+        cout << endl << tnextEE << endl;
 
         advanceTransportEquations(tnextEE-time);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
