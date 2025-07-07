@@ -1,8 +1,7 @@
 
-#include "lem.h"
 #include <iostream>
 #include <cmath>
-
+#include "lem.h"
 #include "data_scalar.h"
 
 using namespace std;
@@ -151,6 +150,8 @@ double LEM::sampleEddyTime() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Solve LEM system
+// @param trun run time to solve for
 
 void LEM::solve(double trun) {
 
@@ -158,7 +159,7 @@ void LEM::solve(double trun) {
 
     while(tnextEE <= trun) {
 
-        advanceODEsystem(tnextEE-time);
+        advanceTransportEquations(tnextEE-time);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
         tripletMap(iStartEddy, nEddy);
 
@@ -167,11 +168,18 @@ void LEM::solve(double trun) {
     }
 
     if(tnextEE > trun)
-        advanceODEsystem(trun-time);
+        advanceTransportEquations(trun-time);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Solve ODE system of the form dphi/dt = -div(flux) + S
 
-void LEM::advanceODEsystem(double dtAdvance) {
+void LEM::advanceTransportEquations(double dtAdvance) {
 
+    ldata->setRatesTrn();
+    for(size_t k=0; k<ldata->nvars; k++){
+        for(size_t i=0; i<ldata->nvars; i++){
+            (*ldata->vars[k])[i] += dtAdvance * (*ldata->rates_Trn[k])[i];
+        }
+    }
 }

@@ -12,18 +12,15 @@ class data_scalar : public data {
         std::vector<double> mixf;               ///< scalar data (mixture fraction)
         double              mixf_bclo = 0.0;    ///< left boundary condition, reset from input file
         double              mixf_bchi = 1.0;    ///< right boundary condition, reset from input file
+        std::vector<double> dmixfdt_Trn;        ///< mixture fraction rates
         double              D = 1.0;            ///< diffusivity (m2/s), reset from input file
-
-    private: 
-        std::vector<double> flux_mixf;
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    public:
-        virtual void setRates();
+        virtual void setRatesTrn();
 
     private: 
-        void setFlux();
+        std:: vector<double> getFlux();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     

@@ -36,7 +36,7 @@ class LEM {
         void tripletMap(size_t istart, size_t ntm);
         std::tuple<size_t, size_t> sampleEddyLocationSize();
         double sampleEddyTime();
-        void advanceODEsystem(double dtAdvance);
+        void advanceTransportEquations(double dtAdvance);
 
     public:
         void solve(double trun);

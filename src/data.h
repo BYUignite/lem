@@ -10,16 +10,18 @@ class data {
     //////////////////// DATA MEMBERS //////////////////////
 
     public: 
-        size_t               ngrd;    ///< number of grid points on domain
-        double               dx;      ///< cell size (m)
-        std::vector<size_t>  I;       ///< index array
+        size_t                            ngrd;      ///< number of grid points on domain
+        double                            dx;        ///< cell size (m)
+        std::vector<size_t>               I;         ///< index array
 
-        std::vector<double>  rates;   ///< rates of solved variables (size: ngrd*nvars)
+        size_t                            nvars;     ///< number of transported variables
+        std::vector<std::vector<double>*> vars;      ///< vector of pointers to transported variable data
+        std::vector<std::vector<double>*> rates_Trn; ///< vector of pointers to transported variable rates
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     public:
-        virtual void setRates(){};
+        virtual void setRatesTrn(){};    ///< tranport portion of variable rates
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
