@@ -18,7 +18,7 @@ int main(int nargs, char* argv[]) {
 
     if(nargs == 1) {
         cerr << "\n\nERROR: run code with caseName argument\n" << endl;
-        return 1;
+        return 0;
     }
     string dataDir = "../data/" + string(argv[1]) + "/";
     if (exists(dataDir)) remove_all(dataDir);

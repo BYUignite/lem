@@ -12,6 +12,8 @@ class data_scalar : public data {
         std::vector<double> mixf;               ///< scalar data (mixture fraction)
         double              mixf_bclo = 0.0;    ///< left boundary condition, reset from input file
         double              mixf_bchi = 1.0;    ///< right boundary condition, reset from input file
+        char                bclo_type = 'd';    ///< 'd' or 'n' = Dirichlet or Neumann boundaries on left/lo
+        char                bchi_type = 'd';    ///< 'd' or 'n' = Dirichlet or Neumann boundaries on right/hi
         std::vector<double> dmixfdt_Trn;        ///< mixture fraction rates
         double              D = 1.0;            ///< diffusivity (m2/s), reset from input file
 

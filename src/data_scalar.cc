@@ -31,6 +31,8 @@ data_scalar::data_scalar(const size_t _ngrd, const double _dx) :
     D = inputFile["case_data"]["D"].as<double>();  // diffusivity (m2/s)
     mixf_bclo = inputFile["case_data"]["mixf_bclo"].as<double>();  // left boundary condition
     mixf_bchi = inputFile["case_data"]["mixf_bchi"].as<double>();  // right boundary condition
+    bclo_type = inputFile["case_data"]["bclo_type"].as<char>();    // left boundary condition type (d or n)
+    bchi_type = inputFile["case_data"]["bchi_type"].as<char>();    // right boundary condition type (d or n)
 } 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -43,10 +45,36 @@ data_scalar::data_scalar(const size_t _ngrd, const double _dx) :
 vector<double> data_scalar::getFluxes() {
 
     vector<double> flux_mixf(ngrd);
-    flux_mixf[0] = -D*(mixf[I[0]] - mixf_bclo)/(0.5*dx);
+    
+    //----------- left (lo) boundary flux
+
+    if(bclo_type == 'd')
+        flux_mixf[0] = -D*(mixf[I[0]] - mixf_bclo)/(0.5*dx);
+    else if(bclo_type == 'n')
+        flux_mixf[0] = mixf_bclo;
+    else {
+        cerr << "\n\nERROR: bclo_type unknown\n" << endl;
+        exit(0);
+    }
+
+    //----------- interior fluxes
+
     for(size_t i=1; i<ngrd; i++)
         flux_mixf[i] = -D*(mixf[I[i]]-mixf[I[i-1]])/dx;
-    flux_mixf[ngrd] = -D*(mixf_bchi - mixf[I[ngrd-1]])/(0.5*dx);
+
+    //----------- right (hi) boundary flux
+
+    if(bchi_type == 'd')
+        flux_mixf[ngrd] = -D*(mixf_bchi - mixf[I[ngrd-1]])/(0.5*dx);
+    else if(bchi_type == 'n')
+        flux_mixf[ngrd] = mixf_bchi;
+    else {
+        cerr << "\n\nERROR: bchi_type unknown\n" << endl;
+        exit(0);
+    }
+
+    //-----------
+
     return flux_mixf;
 }
 
@@ -76,7 +104,7 @@ void data_scalar::writeDataFile(const std::string dataDir, const double time, co
     ofstream ofile(fname.c_str());
     if(!ofile) {
         cerr << "\n\nERROR OPENING FILE " << fname << endl << endl;
-        exit(1);
+        exit(0);
     }
     //-----------------
 
@@ -87,19 +115,30 @@ void data_scalar::writeDataFile(const std::string dataDir, const double time, co
     ofile << setw(13) << "00" << j++ << "_mixf";
 
     //-----------------
+    // nbc = (f0 - fbc)/dx
+    // dbc*dx = f0 - fbc
+    // fbc = f0 - nbc*dx
 
     ofile << scientific;
     ofile << setprecision(10);
 
     double x = 0.0;
-    ofile << endl << setw(19) << x << setw(19) << mixf_bclo;
+    if(bclo_type == 'd')
+        ofile << endl << setw(19) << x << setw(19) << mixf_bclo;
+    else if(bclo_type == 'n')
+        ofile << endl << setw(19) << x << setw(19) << mixf[I[0]] - mixf_bclo*dx*0.5;
+
     x += 0.5*dx;
     for(size_t i=0; i<ngrd; i++){
         ofile << endl << setw(19) << x << setw(19) << mixf[I[i]];
         x += dx;
     }
+
     x -= 0.5*dx;
-    ofile << endl << setw(19) << x << setw(19) << mixf_bchi;
+    if(bchi_type == 'd')
+        ofile << endl << setw(19) << x << setw(19) << mixf_bchi;
+    else if(bchi_type == 'n')
+        ofile << endl << setw(19) << x << setw(19) << mixf[I[ngrd-1]] + mixf_bchi*dx*0.5;
 
     //-----------------
 
