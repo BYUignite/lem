@@ -13,15 +13,18 @@ using namespace std;
 // @param _Li         integral length, largest eddy size (m)
 // @param _k          turbulent kinetic energy (m2/s2)
 // @param _nu         kinematic viscosity (m2/s)
-// @param _trun       run time (s)
 // @param _N_eta      model parameter (-)
 // @param _C_lambda   model parameter (-)
+// @param _dtFactor   multiplies stable step size for diffusion
+// @param _dataDir    directory for output files
 
-LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, 
-         double _dtfactor, double _N_eta, double _C_lambda) : 
+LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
+         const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) : 
     Ldomain(_Ldomain),
     Li(_Li),
-    dtfactor(_dtfactor),
+    dtFactor(_dtFactor),
+    dataDir(_dataDir),
+    time(0.0),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
     //-----------
@@ -80,7 +83,7 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
 // 0   3   6   9 | 1   4   7   10 | 2  5   8  11
 // 0   3   6   9 | 10  7   4    1 | 2  5   8  11
 
-void LEM::tripletMap(size_t istart, size_t nEddy) {
+void LEM::tripletMap(const size_t istart, const size_t nEddy) {
 
     if(nEddy %3 != 0) {
         cout << endl << "Error: LEM::tripletMap nEddy must be a multiple of 3" << endl;
@@ -145,51 +148,70 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 // @return time of next eddy event
 
 double LEM::sampleEddyTime() {
-
-    double r = rand01(MT);
-    return time + -log(r)/eddyRate;
+    return time + -log(rand01(MT))/eddyRate;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Solve LEM system
-// @param trun run time to solve for
+// @param tRun run time to solve for
+// @param dtWrite time between output files (passed through to advanceTransportEquations)
 
-void LEM::solve(double trun) {
+void LEM::solve(const double tRun, const double dtWrite) {
+
+    ldata->writeDataFile(dataDir, time);
+
+    static unsigned long neddies = 0;
 
     double tnextEE = sampleEddyTime();
 
-    while(tnextEE <= trun) {
-        //cout << endl << tnextEE << endl;
+    while(tnextEE <= tRun) {
 
-        advanceTransportEquations(tnextEE-time);
+        advanceTransportEquations(tnextEE, dtWrite);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
         tripletMap(iStartEddy, nEddy);
+        neddies++;
 
-        time = tnextEE;
         tnextEE = sampleEddyTime();
     }
 
-    if(tnextEE > trun)
-        advanceTransportEquations(trun-time);
+    if(tnextEE > tRun)
+        advanceTransportEquations(tRun, dtWrite);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Solve ODE system of the form dphi/dt = -div(flux) + S
+// @param tAdvanceTo: advance from current time (time) to tAdvanceTo; at end time = tAdvanceTo
+// @param dtWrite time between output files
 
-void LEM::advanceTransportEquations(double dtAdvance) {
+void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrite) {
 
-    double dtstep = ldata->get_dtmin() * dtfactor; 
-    double t = 0.0;
+    double dtStepNominal = ldata->get_dtmin() * dtFactor; 
+    double dtStep;
 
-    while (t < dtAdvance) {
+    static double tNextWrite = dtWrite;
+    bool doWrite = false;
 
-        if(t+dtstep > dtAdvance) dtstep = dtAdvance - t;
+    while (time < tAdvanceTo) {
+        dtStep = dtStepNominal;
+
+        if(time+dtStep > tAdvanceTo) dtStep = tAdvanceTo - time;
+        if(time+dtStep > tNextWrite) {
+            dtStep = tNextWrite-time;
+            tNextWrite += dtWrite;
+            doWrite = true;
+        }
 
         ldata->setRatesTrn();
 
         for(size_t k=0; k<ldata->nvars; k++)
-            for(size_t i=0; i<ldata->nvars; i++)  // simple explicit Euler
-                ldata->vars[k]->at(ldata->I[i]) += dtAdvance * ldata->rates_Trn[k]->at(i); // or: (*ldata->vars[k])[ldata->I[i]] += dtAdvance * (*ldata->rates_Trn[k])[i];
-        t += dtAdvance;
+            for(size_t i=0; i<ldata->ngrd; i++)  // simple explicit Euler
+                ldata->vars[k]->at(ldata->I[i]) += dtStep * ldata->rates_Trn[k]->at(i); // or: (*ldata->vars[k])[ldata->I[i]] += dtAdvance * (*ldata->rates_Trn[k])[i];
+
+        time += dtStep;
+
+        if(doWrite) {
+            ldata->writeDataFile(dataDir, time);
+            doWrite = false;
+        }
     }
 }

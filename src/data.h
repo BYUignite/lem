@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <vector>
+#include <string>
 
 #include <iostream>
 
@@ -23,18 +24,23 @@ class data {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     public:
-        virtual void setRatesTrn(){};           ///< tranport portion of variable rates
-        virtual double get_dtmin(){ return 0; } ///< minimum transport-based timestep size
+        virtual void setRatesTrn(){};                     ///< tranport portion of variable rates
+        virtual double get_dtmin(){ return 0; }           ///< minimum transport-based timestep size
+        virtual void writeDataFile(const std::string dataDir, 
+                                   const double time, 
+                                   const std::string prefix="data"){} ///< minimum transport-based timestep size
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
         data(){}
-        data(size_t _ngrd, double _dx) : ngrd(_ngrd), 
-                                         dx(_dx), 
-                                         I(std::vector<size_t>(ngrd)) {
+        data(const size_t _ngrd, const double _dx) : 
+            ngrd(_ngrd), 
+            dx(_dx), 
+            I(std::vector<size_t>(ngrd)) {
+
             for(size_t i=0; i<ngrd; i++)
                 I[i] = i;
-    }
+         }
 
 };

@@ -4,6 +4,7 @@
 #include <memory>
 #include <tuple>
 #include <random>
+#include <string>
 
 #include "data.h"
 ////////////////////////////////////////////////////////////////////////////////
@@ -27,27 +28,29 @@ class LEM {
         double                                 eddyRate;    ///< lambda * Ldomain
 
         double                                 time;        ///< current simulation time
-        double                                 dtfactor;    ///< diffusive timestep size factor
+        double                                 dtFactor;    ///< diffusive timestep size factor
 
         std::vector<double>                    xgrid;       ///< grid center locations
+
+        std::string                            dataDir;     ///< output directory
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     private:
-        void tripletMap(size_t istart, size_t ntm);
+        void tripletMap(const size_t istart, const size_t ntm);
         std::tuple<size_t, size_t> sampleEddyLocationSize();
         double sampleEddyTime();
-        void advanceTransportEquations(double dtAdvance);
+        void advanceTransportEquations(const double dtAdvance, const double dtWrite);
 
     public:
-        void solve(double trun);
+        void solve(const double tRun, const double dtWrite);
 
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
-        LEM(double _Ldomain, double _Li, double _k, double _nu, 
-            double _dtfactor, double _N_eta, double _C_lambda);
+        LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
+            const double _N_eta, const double _C_lambda, const double _dtfactor, const std::string _dataDir);
 
         ~LEM(){}
 };
