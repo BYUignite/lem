@@ -6,6 +6,7 @@ params:
   trun:      1.0      # run time (s)
   N_eta:     10.76    # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
   C_lambda:  15       # tuned model parameter ibid.
+  dtfactor:  0.5      # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
 
 case_data:            # case specific parameters (see data_*.cc)
   D:         1.0      # scalar diffusivity

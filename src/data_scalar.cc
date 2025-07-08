@@ -28,10 +28,6 @@ data_scalar::data_scalar(size_t _ngrd, double _dx) :
     D = inputFile["case_data"]["D"].as<double>();  // diffusivity (m2/s)
     mixf_bclo = inputFile["case_data"]["mixf_bclo"].as<double>();  // left boundary condition
     mixf_bchi = inputFile["case_data"]["mixf_bchi"].as<double>();  // right boundary condition
-
-    std::cout << std::endl << "AAAAAA: " << vars.size() << std::endl;
-    std::cout << std::endl << "BBBBBB: " << vars[0]->at(0) << std::endl;
-    //std::cout << std::endl << "BBBBBB: " << *(vars[0])[0] << std::endl;
 } 
 
 ////////////////////////////////////////////////////////////////////////////////

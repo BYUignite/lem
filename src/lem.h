@@ -27,6 +27,7 @@ class LEM {
         double                                 eddyRate;    ///< lambda * Ldomain
 
         double                                 time;        ///< current simulation time
+        double                                 dtfactor;    ///< diffusive timestep size factor
 
         std::vector<double>                    xgrid;       ///< grid center locations
 
@@ -46,7 +47,7 @@ class LEM {
     
     public: 
         LEM(double _Ldomain, double _Li, double _k, double _nu, 
-            double _N_eta, double _C_lambda);
+            double _dtfactor, double _N_eta, double _C_lambda);
 
         ~LEM(){}
 };

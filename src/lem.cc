@@ -1,6 +1,7 @@
 
 #include <iostream>
 #include <cmath>
+#include <algorithm>
 #include "lem.h"
 #include "data_scalar.h"
 
@@ -17,9 +18,10 @@ using namespace std;
 // @param _C_lambda   model parameter (-)
 
 LEM::LEM(double _Ldomain, double _Li, double _k, double _nu, 
-         double _N_eta, double _C_lambda) : 
+         double _dtfactor, double _N_eta, double _C_lambda) : 
     Ldomain(_Ldomain),
     Li(_Li),
+    dtfactor(_dtfactor),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
     //-----------
@@ -59,7 +61,6 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
                (pow(Li/eta, 5.0/3.0)-1.0) / 
                (1.0-pow(eta/Li,4.0/3.0)) *
                Ldomain;
-
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -177,13 +178,18 @@ void LEM::solve(double trun) {
 
 void LEM::advanceTransportEquations(double dtAdvance) {
 
-    ldata->setRatesTrn();
-    for(size_t k=0; k<ldata->nvars; k++){
-        for(size_t i=0; i<ldata->nvars; i++){
-    cout << endl << "size: " << ldata->vars.size() << endl;
-    //cout << endl << "data: " << ldata->vars[0]->at(0) << endl;
-    cout << endl << "data: " << *(ldata->vars[0])[0] << endl;
-            //(*ldata->vars[k])[i] += dtAdvance * (*ldata->rates_Trn[k])[i];
-        }
+    double dtstep = ldata->get_dtmin() * dtfactor; 
+    double t = 0.0;
+
+    while (t < dtAdvance) {
+
+        if(t+dtstep > dtAdvance) dtstep = dtAdvance - t;
+
+        ldata->setRatesTrn();
+
+        for(size_t k=0; k<ldata->nvars; k++)
+            for(size_t i=0; i<ldata->nvars; i++)  // simple explicit Euler
+                ldata->vars[k]->at(ldata->I[i]) += dtAdvance * ldata->rates_Trn[k]->at(i); // or: (*ldata->vars[k])[ldata->I[i]] += dtAdvance * (*ldata->rates_Trn[k])[i];
+        t += dtAdvance;
     }
 }

@@ -23,7 +23,8 @@ class data {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     public:
-        virtual void setRatesTrn(){};    ///< tranport portion of variable rates
+        virtual void setRatesTrn(){};           ///< tranport portion of variable rates
+        virtual double get_dtmin(){ return 0; } ///< minimum transport-based timestep size
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     

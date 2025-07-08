@@ -18,6 +18,7 @@ class data_scalar : public data {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
         virtual void setRatesTrn();
+        virtual double get_dtmin() { return dx*dx/D; }; ///< minimum transport-based timestep size
 
     private: 
         std:: vector<double> getFlux();
