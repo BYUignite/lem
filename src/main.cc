@@ -28,15 +28,15 @@ int main(int nargs, char* argv[]) {
 
     YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
 
-    double Ldomain  = inputFile["params"]["Ldomain"].as<double>();  // domain length (m)
-    double Li       = inputFile["params"]["Li"].as<double>();       // integral scale (m)
-    double k        = inputFile["params"]["k"].as<double>();        // turbulent kinetic energy (m2/s2)
-    double nu       = inputFile["params"]["nu"].as<double>();       // kinematic viscosity: (m2/s)
-    double tRun     = inputFile["params"]["tRun"].as<double>();     // run time (s)
-    double N_eta    = inputFile["params"]["N_eta"].as<double>();    // T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
-    double C_lambda = inputFile["params"]["C_lambda"].as<double>(); // ibid.
-    double dtFactor = inputFile["params"]["dtFactor"].as<double>(); // timestep size factor
-    double dtWrite  = inputFile["params"]["dtWrite"].as<double>();  // time between output files
+    double Ldomain  = inputFile["Ldomain"].as<double>();  // domain length (m)
+    double Li       = inputFile["Li"].as<double>();       // integral scale (m)
+    double k        = inputFile["k"].as<double>();        // turbulent kinetic energy (m2/s2)
+    double nu       = inputFile["nu"].as<double>();       // kinematic viscosity: (m2/s)
+    double tRun     = inputFile["tRun"].as<double>();     // run time (s)
+    double N_eta    = inputFile["N_eta"].as<double>();    // T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
+    double C_lambda = inputFile["C_lambda"].as<double>(); // ibid.
+    double dtFactor = inputFile["dtFactor"].as<double>(); // timestep size factor
+    double dtWrite  = inputFile["dtWrite"].as<double>();  // time between output files
 
     copy_file("../input/input.yaml", dataDir+"input.yaml", copy_options::overwrite_existing);
 
