@@ -19,7 +19,7 @@ data_scalar::data_scalar(size_t _ngrd, double _dx) :
     rates_Trn[0] = &dmixfdt_Trn;
 
     for(size_t i=0; i<ngrd; i++)
-        mixf[i] = i < ngrd/2 ? 0.0 : 1.0;
+        mixf[i] = i < ngrd/2 ? 0.1 : 1.1;
 
     //-------- read input parameters
 
@@ -28,6 +28,10 @@ data_scalar::data_scalar(size_t _ngrd, double _dx) :
     D = inputFile["case_data"]["D"].as<double>();  // diffusivity (m2/s)
     mixf_bclo = inputFile["case_data"]["mixf_bclo"].as<double>();  // left boundary condition
     mixf_bchi = inputFile["case_data"]["mixf_bchi"].as<double>();  // right boundary condition
+
+    std::cout << std::endl << "AAAAAA: " << vars.size() << std::endl;
+    std::cout << std::endl << "BBBBBB: " << vars[0]->at(0) << std::endl;
+    //std::cout << std::endl << "BBBBBB: " << *(vars[0])[0] << std::endl;
 } 
 
 ////////////////////////////////////////////////////////////////////////////////

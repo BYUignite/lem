@@ -44,7 +44,7 @@ LEM::LEM(double _Ldomain, double _Li, double _k, double _nu,
 
     //----------- set ldata
 
-    ldata = make_shared<data_scalar>(data_scalar(ngrd, dx));
+    ldata = make_shared<data_scalar>(ngrd, dx);
 
     //----------- set random generator
 
@@ -158,7 +158,7 @@ void LEM::solve(double trun) {
     double tnextEE = sampleEddyTime();
 
     while(tnextEE <= trun) {
-        cout << endl << tnextEE << endl;
+        //cout << endl << tnextEE << endl;
 
         advanceTransportEquations(tnextEE-time);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
@@ -180,7 +180,10 @@ void LEM::advanceTransportEquations(double dtAdvance) {
     ldata->setRatesTrn();
     for(size_t k=0; k<ldata->nvars; k++){
         for(size_t i=0; i<ldata->nvars; i++){
-            (*ldata->vars[k])[i] += dtAdvance * (*ldata->rates_Trn[k])[i];
+    cout << endl << "size: " << ldata->vars.size() << endl;
+    //cout << endl << "data: " << ldata->vars[0]->at(0) << endl;
+    cout << endl << "data: " << *(ldata->vars[0])[0] << endl;
+            //(*ldata->vars[k])[i] += dtAdvance * (*ldata->rates_Trn[k])[i];
         }
     }
 }
