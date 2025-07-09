@@ -20,6 +20,7 @@ set(CMAKE_CXX_EXTENSIONS NO)
 # ---- build options ----
 
 option(BUILD_DOCS "Build LEM documentation" OFF)
+option(REACTIONS  "Enable reactions" ON)
 
 ################### MAIN PROJECT TARGETS #####################
 

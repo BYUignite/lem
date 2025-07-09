@@ -1,0 +1,127 @@
+#include "data_combustion.h"
+#include "yaml-cpp/yaml.h"
+#include "cantera/base/Solution.h"
+
+#include <iostream>
+#include <iomanip>
+#include <fstream>
+#include <string>
+#include <sstream>
+
+using namespace std;
+
+////////////////////////////////////////////////////////////////////////////////
+
+data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) : 
+    data(_ngrd) {
+
+    //-------- 
+
+    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
+
+    //-------- setup cantera, nsp, dx
+
+    string mechanism = inputFile["case_data"]["mechanism"].as<string>();
+
+    auto csol = Cantera::newSolution("../input/"+mechanism);
+    gas  = csol->thermo();
+    trn  = csol->transport();
+    kin  = csol->kinetics();
+
+    nsp = gas->nSpecies();
+
+    dx = vector<double>(ngrd, _Ldomain/ngrd);
+
+    //-------- 
+
+    P = inputFile["case_data"]["P"].as<double>();
+
+    T.resize(ngrd, 300.0);
+    dTdt_trn.resize(ngrd, 0.0);
+    y = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
+    dYspdt_trn = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
+
+    y_bclo_type = inputFile["case_data"]["y_bclo_type"].as<char>();
+    T_bclo_type = inputFile["case_data"]["T_bclo_type"].as<char>();
+    if(T_bclo_type=='n') T_bchi = inputFile["case_data"]["T_bclo"].as<double>();
+
+    y_bchi_type = inputFile["case_data"]["y_bchi_type"].as<char>();
+    T_bchi_type = inputFile["case_data"]["T_bchi_type"].as<char>();
+    if(T_bchi_type=='n') T_bchi = inputFile["case_data"]["T_bchi"].as<double>();
+
+    T0 = inputFile["case_data"]["T0"].as<double>();
+    if(T_bclo_type=='d') T_bclo = T0;
+    y0 = vector<double>(nsp, 0.0);
+    YAML::Node yy = inputFile["case_data"]["y0"];
+    for(auto it=yy.begin(); it!=yy.end(); it++)
+        y0[gas->speciesIndex(it->first.as<string>())] = it->second.as<double>();
+
+    T1 = inputFile["case_data"]["T1"].as<double>();
+    if(T_bchi_type=='d') T_bchi = T1;
+    y1 = vector<double>(nsp, 0.0);
+    yy = inputFile["case_data"]["y1"];
+    for(auto it=yy.begin(); it!=yy.end(); it++)
+        y1[gas->speciesIndex(it->first.as<string>())] = it->second.as<double>();
+
+    //-------- set streams
+
+    gas->setState_TPY(T0, P, &y0[0]);
+    double h0 = gas->enthalpy_mass();
+
+    gas->setState_TPY(T1, P, &y1[0]);
+    double h1 = gas->enthalpy_mass();
+
+    strm = streams(gas, P, h0, h1, y0, y1);
+
+    //-------- set initial condition
+
+    double f_fuel = inputFile["case_data"]["initial_condition"]["f_fuel"].as<double>();
+    double tran   = inputFile["case_data"]["initial_condition"]["tran"].as<double>();
+    double r_f = f_fuel*_Ldomain/2;
+    tran *= _Ldomain;
+
+    double mixf, heq, Teq;
+    vector<double> yeq(nsp);
+    for(int i=0; i<ngrd; i++){
+        double x = dx[0]*(i+0.5) - _Ldomain/2;
+        mixf = 0.5*(1.0+tanh(2.0/tran*(x+r_f))) *
+               0.5*(1.0+tanh(2.0/tran*(r_f-x)));
+
+        strm.getEquilibrium_HP(mixf, yeq, heq, Teq);
+        T[i] = Teq;
+        y[i] = yeq;
+    }
+} 
+
+////////////////////////////////////////////////////////////////////////////////
+// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
+//
+// 0   1   2   3   4
+// | * | * | * | * |
+//   0   1   2   3 
+
+vector<double> data_combustion::getFluxes() {
+    return vector<double>(ngrd);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Set dmixf/dt at each cell on the physical ordered grid
+// Values are on physical grid (no index array mapping here)
+// Rate computed at point i should be applied to cell I[i]
+// 0   1   2   3   4        // (little pictures help follow the code :-)
+// | * | * | * | * |
+//   0   1   2   3 
+
+void data_combustion::setRates_trn() {
+
+}
+////////////////////////////////////////////////////////////////////////////////
+
+double data_combustion::get_dtmin() {
+    return 0.0;
+}
+////////////////////////////////////////////////////////////////////////////////
+
+void data_combustion::writeDataFile(const std::string dataDir, const double time, const string prefix) {
+
+}

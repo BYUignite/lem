@@ -10,16 +10,17 @@ using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-data_scalar::data_scalar(const size_t _ngrd, const double _dx) : 
-    data(_ngrd, _dx),
+data_scalar::data_scalar(const size_t _ngrd, const double _Ldomain) : 
+    data(_ngrd),
+    dx(_Ldomain/_ngrd),
     mixf(vector<double>(ngrd,0.0)),
-    dmixfdt_Trn(vector<double>(ngrd,0.0)) {
+    dmixfdt_trn(vector<double>(ngrd,0.0)) {
 
     nvars = 1;
     vars.resize(nvars);
-    rates_Trn.resize(nvars);
+    rates_trn.resize(nvars);
     vars[0] = &mixf;
-    rates_Trn[0] = &dmixfdt_Trn;
+    rates_trn[0] = &dmixfdt_trn;
 
     for(size_t i=0; i<ngrd; i++)
         mixf[i] = i < ngrd/2 ? 0.0 : 1.0;
@@ -86,11 +87,11 @@ vector<double> data_scalar::getFluxes() {
 // | * | * | * | * |
 //   0   1   2   3 
 
-void data_scalar::setRatesTrn() {
+void data_scalar::setRates_trn() {
 
     vector<double> flux_mixf = getFluxes();
     for(size_t i=0; i<ngrd; i++)
-        dmixfdt_Trn[i] = -(flux_mixf[i+1] - flux_mixf[i])/dx;
+        dmixfdt_trn[i] = -(flux_mixf[i+1] - flux_mixf[i])/dx;
 
 }
 ////////////////////////////////////////////////////////////////////////////////

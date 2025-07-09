@@ -28,6 +28,7 @@ int main(int nargs, char* argv[]) {
 
     YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
 
+    string caseType = inputFile["caseType"].as<string>(); // to use data_combustion or data_scalar
     double Ldomain  = inputFile["Ldomain"].as<double>();  // domain length (m)
     double Li       = inputFile["Li"].as<double>();       // integral scale (m)
     double k        = inputFile["k"].as<double>();        // turbulent kinetic energy (m2/s2)
@@ -42,11 +43,11 @@ int main(int nargs, char* argv[]) {
 
     //-------------- setup LEM object
 
-    LEM lem(Ldomain, Li, k, nu, N_eta, C_lambda, dtFactor, dataDir);
+    LEM lem(Ldomain, Li, k, nu, N_eta, C_lambda, dtFactor, dataDir, caseType);
 
     //-------------- Solve LEM
 
-    lem.solve(tRun, dtWrite);
+    //lem.solve(tRun, dtWrite);
 
     //--------------
 

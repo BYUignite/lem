@@ -50,7 +50,8 @@ class LEM {
     
     public: 
         LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
-            const double _N_eta, const double _C_lambda, const double _dtfactor, const std::string _dataDir);
+            const double _N_eta, const double _C_lambda, const double _dtfactor, 
+            const std::string _dataDir, const std::string _caseType);
 
         ~LEM(){}
 };

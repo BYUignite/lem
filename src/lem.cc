@@ -4,6 +4,9 @@
 #include <algorithm>
 #include "lem.h"
 #include "data_scalar.h"
+#ifdef REACTIONS
+    #include "data_combustion.h"
+#endif
 
 using namespace std;
 
@@ -19,7 +22,8 @@ using namespace std;
 // @param _dataDir    directory for output files
 
 LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
-         const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) : 
+         const double _N_eta, const double _C_lambda, const double _dtFactor, 
+         const string _dataDir, const string _caseType) : 
     Ldomain(_Ldomain),
     Li(_Li),
     dtFactor(_dtFactor),
@@ -35,7 +39,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     ngrd = ceil(Ldomain / (eta/6));
     if(ngrd < 6) {
-        cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
+        cout << "\n\nERROR: LEM::LEM ngrd must be >= 6\n" << endl;
         exit(0);
     }
     dx = Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
@@ -49,7 +53,16 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //----------- set ldata
 
-    ldata = make_shared<data_scalar>(ngrd, dx);
+    if(_caseType == "scalar")
+        ldata = make_shared<data_scalar>(ngrd, Ldomain);
+#ifdef REACTIONS
+    else if(_caseType == "combustion")
+        ldata = make_shared<data_combustion>(ngrd, Ldomain);
+#endif
+    else {
+        cout << "\n\nERROR: unknown caseType: " << _caseType << endl << endl;
+        exit(0);
+    }
 
     //----------- set random generator
 
@@ -201,11 +214,11 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        ldata->setRatesTrn();
+        ldata->setRates_trn();
 
         for(size_t k=0; k<ldata->nvars; k++)
             for(size_t i=0; i<ldata->ngrd; i++)  // simple explicit Euler
-                ldata->vars[k]->at(ldata->I[i]) += dtStep * ldata->rates_Trn[k]->at(i); // or: (*ldata->vars[k])[ldata->I[i]] += dtAdvance * (*ldata->rates_Trn[k])[i];
+                ldata->vars[k]->at(ldata->I[i]) += dtStep * ldata->rates_trn[k]->at(i); // or: (*ldata->vars[k])[ldata->I[i]] += dtAdvance * (*ldata->rates_trn[k])[i];
 
         time += dtStep;
 
