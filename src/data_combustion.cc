@@ -124,4 +124,48 @@ double data_combustion::get_dtmin() {
 
 void data_combustion::writeDataFile(const std::string dataDir, const double time, const string prefix) {
 
+    static size_t nfiles = 0;
+    stringstream ss; ss << setfill('0') << setw(4) << nfiles++;
+    string fname = dataDir + prefix + "_" + ss.str() + ".dat";
+
+    ofstream ofile(fname.c_str());
+    if(!ofile) {
+        cerr << "\n\nERROR OPENING FILE " << fname << endl << endl;
+        exit(0);
+    }
+    //----------------- output header
+
+    ofile << "# time (s)  = " << time << endl;
+    ofile << "# Pressure (Pa)  = " << P << endl;
+    ofile << "#";
+    int j=1;
+    ofile << setw(15) << "00" << j++ << "_x";
+    ofile << setw(13) << "00" << j++ << "_mixf";
+    ofile << setw(13) << "00" << j++ << "_T";
+    ofile << setw(13) << "00" << j++ << "_rho";
+    for(size_t k=0; k<nsp; k++) {
+        stringstream ss; ss << setfill('0') << setw(3) << j++ << "_" << gas->speciesName(k);
+        ofile << setw(19) << ss.str();
+    }
+    //----------------- output data
+
+    ofile << scientific;
+    ofile << setprecision(10);
+
+    double x = 0.5*dx[0];
+    for(size_t i=0; i<ngrd; i++){
+        gas->setState_TPY(T0, P, &y[i][0]);
+        ofile << endl << setw(19) << x 
+                      << setw(19) << strm.getMixtureFraction(&y[i][0])
+                      << setw(19) << T[i]
+                      << setw(19) << gas->density();
+        for(size_t k=0; k<nsp; k++)
+            ofile << setw(19) << y[i][k];
+        x += dx[0];   // assuming uniform dx grid!
+    }
+
+    //-----------------
+
+    ofile.close();
+
 }

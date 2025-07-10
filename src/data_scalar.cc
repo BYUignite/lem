@@ -116,9 +116,6 @@ void data_scalar::writeDataFile(const std::string dataDir, const double time, co
     ofile << setw(13) << "00" << j++ << "_mixf";
 
     //-----------------
-    // nbc = (f0 - fbc)/dx
-    // dbc*dx = f0 - fbc
-    // fbc = f0 - nbc*dx
 
     ofile << scientific;
     ofile << setprecision(10);
