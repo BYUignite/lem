@@ -33,8 +33,6 @@ class data_combustion : public data {
         char                             T_bchi_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann boundary on right/hi (Neumann is heat flux)
 
         std::vector<std::vector<double>> y;                  ///< species mass fractions y[i_grid][k_species]
-        std::vector<double>              y_bclo;             ///< species bc left (lo)
-        std::vector<double>              y_bchi;             ///< species bc right (hi)
         char                             y_bclo_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann bc on left/lo
         char                             y_bchi_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann bc on right/hi
 
@@ -55,7 +53,7 @@ class data_combustion : public data {
                                    const std::string prefix="data");
 
     private: 
-        std:: vector<double> getFluxes();
+        std::tuple<std::vector<double>, std::vector<std::vector<double>>> getFluxes();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     

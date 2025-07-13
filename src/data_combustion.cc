@@ -100,8 +100,131 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
 // | * | * | * | * |
 //   0   1   2   3 
 
-vector<double> data_combustion::getFluxes() {
-    return vector<double>(ngrd);
+tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
+
+    vector<vector<double>> jflx(ngrd+1, vector<double>(nsp,0.0));    // species fluxes [igrid][kspecies]
+    double jstar;                    // correction flux so that all fluxes sum to zero. This is equal to using a correction velocity
+                                     // j_i_corrected = j_i - Yi*jstar; jstar = sum(j_i).
+    vector<double> qflx(ngrd+1,0.0); // heat flux
+
+    ////////////// left boundary
+
+    if(y_bclo_type=='n')
+        jflx[0] = vector<double>(nsp, 0.0);
+    else if(y_bclo_type=='d') {
+        gas->setState_TPY(T0, P, &y0[0]);
+        double rholo = gas->density();
+        double tcondlo = trn->thermalConductivity();
+        vector<double> Dlo(nsp);
+        vector<double> hlo(nsp);
+        trn->getMixDiffCoeffs(&Dlo[0]);
+        gas->getEnthalpy_RT(&hlo[0]);
+        double Mlo = gas->meanMolecularWeight();
+        gas->setState_TPY(T[0], P, &y[0][0]);
+        double Mgrid0 = gas->meanMolecularWeight();
+        jstar = 0.0;
+        for(size_t k=0; k<nsp; k++) {
+            jflx[0][k] = -rholo*Dlo[k]*( (y[0][k]-y0[k])/(0.5*dx[0]) + 
+                                         y0[k]/Mlo*(Mgrid0-Mlo)/(0.5*dx[0]) );
+            jstar += jflx[0][k];
+            hlo[k] *= T0*Cantera::GasConstant/gas->molecularWeight(k); // J/kg species k
+        }
+        for(size_t k=0; k<nsp; k++) {
+            jflx[0][k] -= y0[k]*jstar;
+            qflx[0]    += jflx[0][k]*hlo[k];
+        }
+        qflx[0] += -tcondlo*(T[0]-T0)/(0.5*dx[0]);
+    }
+    else {
+        cerr << "\n\nERROR: y_bclo_type unknown\n" << endl;
+        exit(0);
+    }
+
+    ////////////// interior points
+
+    //------------ set mean molecular weight at cell centers
+
+    vector<double> M(ngrd);             // interior cell values
+    for(size_t i=0; i<nsp; i++){        // set M at grid centers
+        gas->setState_TPY(T[i], P, &y[i][0]);
+        M[i] = gas->meanMolecularWeight();
+    }
+
+    //------------ set density, mean molecular weight, and diffusivities at faces
+
+    vector<double> rhof(ngrd);          // interior face densities (ngrd-1 needed but use ngrd for better indexing)
+    vector<double> tcondf(ngrd);        // interior face thermal conductivity
+    vector<double> Mf(ngrd);            // interior face mean MW
+    vector<vector<double>> Df(ngrd, vector<double>(nsp));  // interior face diffusivities m2/s
+    vector<vector<double>> yf(ngrd, vector<double>(nsp));  // interior face species mass fractions
+    vector<vector<double>> hf(ngrd, vector<double>(nsp));  // interior face species enthalpies J/kg
+
+    double Tf;                          // face temperture by interpolation
+    double w;                           // interpolation weight; phif[i] = phi[i-1]*w + phi[i]*(1-w)
+    for(size_t i=1; i<ngrd; i++) {      // for ngrd=4; fill faces 1, 2, 3 (ignore 0)
+        w = dx[i]/(dx[i-1]+dx[i]);
+        Tf = T[i-1]*w + T[i]*(1-w);
+        for(size_t k=0; k<nsp; k++) 
+            yf[i][k] = y[i-1][k]*w + y[i][k]*(1-w);
+        gas->setState_TPY(Tf, P, &yf[0][0]);
+        rhof[i] = gas->density();
+        Mf[i] = gas->meanMolecularWeight();
+        tcondf[i] = trn->thermalConductivity();
+        trn->getMixDiffCoeffs(&Df[i][0]);
+        gas->getEnthalpy_RT(&hf[i][0]);
+        for(size_t k=0; k<nsp; k++) 
+            hf[i][k] *= Tf*Cantera::GasConstant/gas->molecularWeight(k);
+    }
+    //------------ fill interior fluxes
+
+    for(size_t i=1; i<ngrd; i++) {
+        jstar = 0.0;
+        for(size_t k=0; k<nsp; k++) {
+            jflx[i][k] = -rhof[i]*Df[i][k]*( (y[i][k]-y[i-1][k])/(0.5*(dx[i-1]+dx[i])) + 
+                                    yf[i][k]/Mf[i]*(M[i]-M[i-1])/(0.5*(dx[i-1]+dx[i])) );
+            jstar += jflx[i][k];
+        }
+        for(size_t k=0; k<nsp; k++) {
+            jflx[i][k] -= y[i][k]*jstar;
+            qflx[i]    += jflx[i][k]*hf[i][k];
+        }
+        qflx[i] += -tcondf[i]*(T[i]-T[i-1])/(0.5*(dx[i-1]+dx[i]));
+    }
+
+    ////////////// right boundary
+
+    if(y_bchi_type=='n')
+        jflx[0] = vector<double>(nsp, 0.0);
+    else if(y_bchi_type=='d') {
+        gas->setState_TPY(T1, P, &y1[0]);
+        double rhohi = gas->density();
+        double tcondhi = trn->thermalConductivity();
+        vector<double> Dhi(nsp);
+        vector<double> hhi(nsp);
+        trn->getMixDiffCoeffs(&Dhi[0]);
+        gas->getEnthalpy_RT(&hhi[0]);
+        double Mhi = gas->meanMolecularWeight();
+        gas->setState_TPY(T[ngrd-1], P, &y[ngrd-1][0]);
+        double MgridEnd = gas->meanMolecularWeight();
+        jstar = 0.0;
+        for(size_t k=0; k<nsp-1; k++) {
+            jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[ngrd-1][k])/(0.5*dx[ngrd-1]) + 
+                                          y1[k]/Mhi*(Mhi-MgridEnd)/(0.5*dx[ngrd-1]) );
+            jstar += jflx[ngrd-1][k];
+            hhi[k] *= T1*Cantera::GasConstant/gas->molecularWeight(k);
+        }
+        for(size_t k=0; k<nsp; k++) {
+            jflx[ngrd-1][k] -= y1[k]*jstar;
+            qflx[ngrd-1]    += jflx[ngrd-1][k]*hhi[k];
+        }
+        qflx[ngrd-1] += -tcondhi*(T1 - T[ngrd-1])/(0.5*dx[ngrd-1]);
+    }
+    else {
+        cerr << "\n\nERROR: y_bchi_type unknown\n" << endl;
+        exit(0);
+    }
+
+    return {qflx, jflx};
 }
 
 ////////////////////////////////////////////////////////////////////////////////

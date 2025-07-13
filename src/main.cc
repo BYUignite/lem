@@ -45,6 +45,8 @@ int main(int nargs, char* argv[]) {
 
     LEM lem(Ldomain, Li, k, nu, N_eta, C_lambda, dtFactor, dataDir, caseType);
 
+    lem.ldata->writeDataFile("../data/test/", 0.0);
+
     //-------------- Solve LEM
 
     //lem.solve(tRun, dtWrite);
