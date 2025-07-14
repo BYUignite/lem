@@ -120,11 +120,11 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         trn->getMixDiffCoeffs(&Dlo[0]);
         gas->getEnthalpy_RT(&hlo[0]);
         double Mlo = gas->meanMolecularWeight();
-        gas->setState_TPY(T[0], P, &y[0][0]);
+        gas->setState_TPY(T[I[0]], P, &y[I[0]][0]);
         double Mgrid0 = gas->meanMolecularWeight();
         jstar = 0.0;
         for(size_t k=0; k<nsp; k++) {
-            jflx[0][k] = -rholo*Dlo[k]*( (y[0][k]-y0[k])/(0.5*dx[0]) + 
+            jflx[0][k] = -rholo*Dlo[k]*( (y[I[0]][k]-y0[k])/(0.5*dx[0]) + 
                                          y0[k]/Mlo*(Mgrid0-Mlo)/(0.5*dx[0]) );
             jstar += jflx[0][k];
             hlo[k] *= T0*Cantera::GasConstant/gas->molecularWeight(k); // J/kg species k
@@ -133,7 +133,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
             jflx[0][k] -= y0[k]*jstar;
             qflx[0]    += jflx[0][k]*hlo[k];
         }
-        qflx[0] += -tcondlo*(T[0]-T0)/(0.5*dx[0]);
+        qflx[0] += -tcondlo*(T[I[0]]-T0)/(0.5*dx[0]);
     }
     else {
         cerr << "\n\nERROR: y_bclo_type unknown\n" << endl;
@@ -146,49 +146,48 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
 
     vector<double> M(ngrd);             // interior cell values
     for(size_t i=0; i<nsp; i++){        // set M at grid centers
-        gas->setState_TPY(T[i], P, &y[i][0]);
+        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
         M[i] = gas->meanMolecularWeight();
     }
 
-    //------------ set density, mean molecular weight, and diffusivities at faces
+    //------------ set face properties and fill fluxes
 
-    vector<double> rhof(ngrd);          // interior face densities (ngrd-1 needed but use ngrd for better indexing)
-    vector<double> tcondf(ngrd);        // interior face thermal conductivity
-    vector<double> Mf(ngrd);            // interior face mean MW
-    vector<vector<double>> Df(ngrd, vector<double>(nsp));  // interior face diffusivities m2/s
-    vector<vector<double>> yf(ngrd, vector<double>(nsp));  // interior face species mass fractions
-    vector<vector<double>> hf(ngrd, vector<double>(nsp));  // interior face species enthalpies J/kg
+    double rhof;                     // interior face density
+    double tcondf;                   // interior face thermal conductivity
+    double Mf;                       // interior face mean MW
+    vector<double> Df(nsp);          // interior face diffusivities m2/s
+    vector<double> yf(nsp);          // interior face species mass fractions
+    vector<double> hf(nsp);          // interior face species enthalpies J/kg
 
-    double Tf;                          // face temperture by interpolation
-    double w;                           // interpolation weight; phif[i] = phi[i-1]*w + phi[i]*(1-w)
-    for(size_t i=1; i<ngrd; i++) {      // for ngrd=4; fill faces 1, 2, 3 (ignore 0)
+    double Tf;                       // face temperture by interpolation
+    double w;                        // interpolation weight; phif = phi[i-1]*w + phi[i]*(1-w)
+    for(size_t i=1; i<ngrd; i++) {   // for ngrd=4; fill faces 1, 2, 3 (ignore 0; convenient for indexing)
         w = dx[i]/(dx[i-1]+dx[i]);
-        Tf = T[i-1]*w + T[i]*(1-w);
+        Tf = T[I[i-1]]*w + T[I[i]]*(1-w);
         for(size_t k=0; k<nsp; k++) 
-            yf[i][k] = y[i-1][k]*w + y[i][k]*(1-w);
-        gas->setState_TPY(Tf, P, &yf[0][0]);
-        rhof[i] = gas->density();
-        Mf[i] = gas->meanMolecularWeight();
-        tcondf[i] = trn->thermalConductivity();
-        trn->getMixDiffCoeffs(&Df[i][0]);
-        gas->getEnthalpy_RT(&hf[i][0]);
+            yf[k] = y[I[i-1]][k]*w + y[I[i]][k]*(1-w);
+        gas->setState_TPY(Tf, P, &yf[0]);
+        rhof   = gas->density();
+        Mf     = gas->meanMolecularWeight();
+        tcondf = trn->thermalConductivity();
+        trn->getMixDiffCoeffs(&Df[0]);
+        gas->getEnthalpy_RT(&hf[0]);
         for(size_t k=0; k<nsp; k++) 
-            hf[i][k] *= Tf*Cantera::GasConstant/gas->molecularWeight(k);
-    }
-    //------------ fill interior fluxes
+            hf[k] *= Tf*Cantera::GasConstant/gas->molecularWeight(k);
 
-    for(size_t i=1; i<ngrd; i++) {
+        //-------- fill fluxes
+        
         jstar = 0.0;
         for(size_t k=0; k<nsp; k++) {
-            jflx[i][k] = -rhof[i]*Df[i][k]*( (y[i][k]-y[i-1][k])/(0.5*(dx[i-1]+dx[i])) + 
-                                    yf[i][k]/Mf[i]*(M[i]-M[i-1])/(0.5*(dx[i-1]+dx[i])) );
+            jflx[i][k] = -rhof*Df[k]*(    (y[I[i]][k]-y[I[i-1]][k])/(0.5*(dx[i-1]+dx[i])) + 
+                                             yf[k]/Mf*(M[i]-M[i-1])/(0.5*(dx[i-1]+dx[i])) );
             jstar += jflx[i][k];
         }
         for(size_t k=0; k<nsp; k++) {
-            jflx[i][k] -= y[i][k]*jstar;
-            qflx[i]    += jflx[i][k]*hf[i][k];
+            jflx[i][k] -= y[I[i]][k]*jstar;
+            qflx[i]    += jflx[i][k]*hf[k];
         }
-        qflx[i] += -tcondf[i]*(T[i]-T[i-1])/(0.5*(dx[i-1]+dx[i]));
+        qflx[i] += -tcondf*(T[I[i]]-T[I[i-1]])/(0.5*(dx[i-1]+dx[i]));
     }
 
     ////////////// right boundary
@@ -204,12 +203,12 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         trn->getMixDiffCoeffs(&Dhi[0]);
         gas->getEnthalpy_RT(&hhi[0]);
         double Mhi = gas->meanMolecularWeight();
-        gas->setState_TPY(T[ngrd-1], P, &y[ngrd-1][0]);
+        gas->setState_TPY(T[I[ngrd-1]], P, &y[I[ngrd-1]][0]);
         double MgridEnd = gas->meanMolecularWeight();
         jstar = 0.0;
         for(size_t k=0; k<nsp-1; k++) {
-            jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[ngrd-1][k])/(0.5*dx[ngrd-1]) + 
-                                          y1[k]/Mhi*(Mhi-MgridEnd)/(0.5*dx[ngrd-1]) );
+            jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[I[ngrd-1]][k])/(0.5*dx[ngrd-1]) + 
+                                             y1[k]/Mhi*(Mhi-MgridEnd)/(0.5*dx[ngrd-1]) );
             jstar += jflx[ngrd-1][k];
             hhi[k] *= T1*Cantera::GasConstant/gas->molecularWeight(k);
         }
@@ -217,7 +216,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
             jflx[ngrd-1][k] -= y1[k]*jstar;
             qflx[ngrd-1]    += jflx[ngrd-1][k]*hhi[k];
         }
-        qflx[ngrd-1] += -tcondhi*(T1 - T[ngrd-1])/(0.5*dx[ngrd-1]);
+        qflx[ngrd-1] += -tcondhi*(T1 - T[I[ngrd-1]])/(0.5*dx[ngrd-1]);
     }
     else {
         cerr << "\n\nERROR: y_bchi_type unknown\n" << endl;
