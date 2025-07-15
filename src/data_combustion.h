@@ -21,9 +21,11 @@ class data_combustion : public data {
         std::shared_ptr<Cantera::Transport>   trn;           ///< Cantera transport object
         std::shared_ptr<Cantera::Kinetics>    kin;           ///< Cantera kinetics object
 
-        streams                          strm;          ///< streams object (mixture fraction, etc.)
+        streams                          strm;               ///< streams object (mixture fraction, etc.)
         size_t                           nsp;                ///< number of chemical species
         std::vector<double>              dx;                 ///< grid cell sizes
+        std::vector<double>              rhodx;              ///< density (kg/m3)
+        std::vector<double>              cp;                 ///< heat capacity (J/kg*K)
 
         double                           P;                  ///< system pressure (Pa)
         std::vector<double>              T;                  ///< scalar data (mixture fraction)
@@ -42,7 +44,7 @@ class data_combustion : public data {
         std::vector<double>              y1;                 ///< mass fractions of mixf=1 stream
 
         std::vector<double>              dTdt_trn;           ///< temperature equation rate due to transport
-        std::vector<std::vector<double>> dYspdt_trn;         ///< species equations rates due to transport
+        std::vector<std::vector<double>> dydt_trn;           ///< species equations rates due to transport
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
@@ -53,6 +55,8 @@ class data_combustion : public data {
                                    const std::string prefix="data");
 
     private: 
+        void setRhoDx();
+        void setDx();
         std::tuple<std::vector<double>, std::vector<std::vector<double>>> getFluxes();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////

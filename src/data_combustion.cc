@@ -31,6 +31,8 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
     nsp = gas->nSpecies();
 
     dx = vector<double>(ngrd, _Ldomain/ngrd);
+    rhodx.resize(ngrd);
+    cp.resize(ngrd);
 
     //-------- 
 
@@ -39,7 +41,8 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
     T.resize(ngrd, 300.0);
     dTdt_trn.resize(ngrd, 0.0);
     y = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
-    dYspdt_trn = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
+    dydt_trn = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
+    dTdt_trn = vector<double>(ngrd, 0.0);
 
     y_bclo_type = inputFile["case_data"]["y_bclo_type"].as<char>();
     T_bclo_type = inputFile["case_data"]["T_bclo_type"].as<char>();
@@ -124,8 +127,8 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         double Mgrid0 = gas->meanMolecularWeight();
         jstar = 0.0;
         for(size_t k=0; k<nsp; k++) {
-            jflx[0][k] = -rholo*Dlo[k]*( (y[I[0]][k]-y0[k])/(0.5*dx[0]) + 
-                                         y0[k]/Mlo*(Mgrid0-Mlo)/(0.5*dx[0]) );
+            jflx[0][k] = -rholo*Dlo[k]*( (y[I[0]][k]-y0[k]) +
+                                         y0[k]/Mlo*(Mgrid0-Mlo) ) / (0.5*dx[0]);
             jstar += jflx[0][k];
             hlo[k] *= T0*Cantera::GasConstant/gas->molecularWeight(k); // J/kg species k
         }
@@ -148,6 +151,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     for(size_t i=0; i<nsp; i++){        // set M at grid centers
         gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
         M[i] = gas->meanMolecularWeight();
+        cp[i] = gas->cp_mass();
     }
 
     //------------ set face properties and fill fluxes
@@ -179,8 +183,8 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         
         jstar = 0.0;
         for(size_t k=0; k<nsp; k++) {
-            jflx[i][k] = -rhof*Df[k]*(    (y[I[i]][k]-y[I[i-1]][k])/(0.5*(dx[i-1]+dx[i])) + 
-                                             yf[k]/Mf*(M[i]-M[i-1])/(0.5*(dx[i-1]+dx[i])) );
+            jflx[i][k] = -rhof*Df[k]*( (y[I[i]][k]-y[I[i-1]][k]) + 
+                                       yf[k]/Mf*(M[i]-M[i-1]) ) / (0.5*(dx[i-1]+dx[i]));
             jstar += jflx[i][k];
         }
         for(size_t k=0; k<nsp; k++) {
@@ -207,8 +211,8 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         double MgridEnd = gas->meanMolecularWeight();
         jstar = 0.0;
         for(size_t k=0; k<nsp-1; k++) {
-            jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[I[ngrd-1]][k])/(0.5*dx[ngrd-1]) + 
-                                             y1[k]/Mhi*(Mhi-MgridEnd)/(0.5*dx[ngrd-1]) );
+            jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[I[ngrd-1]][k]) +
+                                              y1[k]/Mhi*(Mhi-MgridEnd) ) / (0.5*dx[ngrd-1]);
             jstar += jflx[ngrd-1][k];
             hhi[k] *= T1*Cantera::GasConstant/gas->molecularWeight(k);
         }
@@ -225,17 +229,53 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
 
     return {qflx, jflx};
 }
+////////////////////////////////////////////////////////////////////////////////
+// compute product rho*dx. This is constant during reaction/dilatation
+
+void data_combustion::setRhoDx() {
+    for(size_t i=0; i<ngrd; i++) {
+        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
+        rhodx[i] = gas->density()*dx[i];
+    }
+}
+////////////////////////////////////////////////////////////////////////////////
+// compute dx as dx = rhodx/rho to update dx during reaction/dilatation
+
+void data_combustion::setDx() {
+    for(size_t i=0; i<ngrd; i++) {
+        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
+        dx[i] = rhodx[i]/gas->density;
+    }
+}
 
 ////////////////////////////////////////////////////////////////////////////////
-// Set dmixf/dt at each cell on the physical ordered grid
-// Values are on physical grid (no index array mapping here)
-// Rate computed at point i should be applied to cell I[i]
+// Set dy/dt and dT/dt at each cell on the physical ordered grid:
+// Rate computed at point i should be applied to cell I[i].
+// Only the transport portion of the rate is computed here.
+// Density (rho) is updated in getFluxes.
+// Qrad/(rho*cp) is added to the dT/dt equation if radiation is present; Q (=) W/m3
+//
+// dy/dt = -(j_e-j_w)/(rho*dx)      + [m'''/(rho*dx)]
+// dT/dt = -(q_e-q_w)/(cp*rho*dx)   - [(1/cp)*sum_k(h_k*dy_k/dt)]
+// neglect the terms in brackets [*] here, keeping just the initial transport terms
+//
 // 0   1   2   3   4        // (little pictures help follow the code :-)
 // | * | * | * | * |
 //   0   1   2   3 
 
 void data_combustion::setRates_trn() {
 
+    //--------- compute heat and species fluxes
+
+    auto [qflx, jflx] = getFluxes();
+
+    //--------- evaluate transport portion of rates
+
+    for(size_t i=0; i<ngrd; i++) {
+        dTdt_trn[i] = -(qflx[i+1] - qflx[i])/(cp[i]*rhodx[i]);
+        for(size_t k=0; k<nsp; k++)
+            dydt_trn[i][k] = -(jflx[i+1][k] - jflx[i][k])/(rhodx[i]);
+    }
 }
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -289,5 +329,4 @@ void data_combustion::writeDataFile(const std::string dataDir, const double time
     //-----------------
 
     ofile.close();
-
 }
