@@ -48,7 +48,7 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
     T.resize(ngrd, 300.0);
     dTdt_trn.resize(ngrd, 0.0);
     y = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
-    dydt_trn = vector<vector<double>>(nsp, vector<double>(ngrd, 0.0));
+    dydt_trn = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
     dTdt_trn = vector<double>(ngrd, 0.0);
 
     y_bclo_type = inputFile["case_data"]["y_bclo_type"].as<char>();
@@ -175,7 +175,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     //------------ set mean molecular weight at cell centers
 
     vector<double> M(ngrd);             // interior cell values
-    for(size_t i=0; i<nsp; i++){        // set M at grid centers
+    for(size_t i=0; i<ngrd; i++){        // set M at grid centers
         gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
         M[i] = gas->meanMolecularWeight();
         cp[i] = gas->cp_mass();
@@ -498,14 +498,14 @@ void data_combustion::interpolateBackToUniformGrid(const vector<double> &xu) {
     vector<double> x(ngrd);                 // present nonuniform grid
     x[0] = dx[0]*0.5;
     for(size_t i=1; i<ngrd; i++)
-        x[i] = x[0] + 0.5*(dx[i-1]+dx[i]);
+        x[i] = x[i-1] + 0.5*(dx[i-1]+dx[i]);
 
     //------------ temperature
 
     vector<double> Tnu(ngrd);              // current nonuniform T profile
     for(size_t i=0; i<ngrd; i++)           // recombobulate T into Tnu (make Tnu in grid order)
         Tnu[i] = T[I[i]];
-    linearInterp LI(x, Tnu);       // create interpolator (pointers, so don't update Tnu)
+    linearInterp LI(x, Tnu);               // create interpolator (pointers, so don't update Tnu)
     for(size_t i=0; i<ngrd; i++)           // copy over and discombobulate
         T[I[i]] = LI.interp(xu[i]);
 
