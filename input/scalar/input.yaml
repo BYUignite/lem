@@ -1,3 +1,4 @@
+caseType:  scalar     # scalar or combustion
 Ldomain:   0.01       # domain length (m)
 Li:        0.01       # integral scale (m)
 k:         1.0        # turbulent kinetic energy (m2/s2)
