@@ -13,10 +13,11 @@ class data {
     //////////////////// DATA MEMBERS //////////////////////
 
     public: 
-        size_t                            ngrd;      ///< number of grid points on domain
-        std::vector<size_t>               I;         ///< index array
+        size_t                 ngrd;                 ///< number of grid points on domain
+        std::vector<size_t>    I;                    ///< index array
 
-        size_t                            nvars;     ///< number of transported variables
+        size_t                 nvars;                ///< number of transported variables
+        bool                   squishyGrid = false;  ///< true when Lagangian dx changes during advancement
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
@@ -27,6 +28,8 @@ class data {
         virtual void   writeDataFile(const std::string dataDir, 
                                      const double time, 
                                      const std::string prefix="data"){} ///< minimum transport-based timestep size
+        virtual void setRhoDx(){};
+        virtual void interpolateBackToUniformGrid(const std::vector<double> &xu){}
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
@@ -39,5 +42,4 @@ class data {
             for(size_t i=0; i<ngrd; i++)
                 I[i] = i;
          }
-
 };

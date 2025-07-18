@@ -1,12 +1,14 @@
 #include "data_combustion.h"
 #include "yaml-cpp/yaml.h"
 #include "cantera/base/Solution.h"
+#include "linearInterp.h"
 
 #include <iostream>
 #include <iomanip>
 #include <fstream>
 #include <string>
 #include <sstream>
+#include <limits>
 
 using namespace std;
 
@@ -114,9 +116,14 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
 
     integrator = make_shared<integrator_cvode>(rhsf_cvode, this, nvars, rtol, atol, vars);
 
+    //-------- 
+
+    squishyGrid = true;
+
 } 
 
 ////////////////////////////////////////////////////////////////////////////////
+//
 // Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
 //
 // 0   1   2   3   4
@@ -250,6 +257,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     return {qflx, jflx};
 }
 ////////////////////////////////////////////////////////////////////////////////
+//
 // compute product rho*dx. This is constant during reaction/dilatation
 
 void data_combustion::setRhoDx() {
@@ -269,6 +277,7 @@ void data_combustion::setDx() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+//
 // Set dy/dt and dT/dt at each cell on the physical ordered grid:
 // Rate computed at point i should be applied to cell I[i].
 // Only the transport portion of the rate is computed here.
@@ -299,7 +308,11 @@ void data_combustion::setRates_trn() {
 }
 ////////////////////////////////////////////////////////////////////////////////
 //
-// advance solution using only transport portion of the rate
+// Advance solution using only transport portion of the rate
+// setDx at the end of the single step. 
+// (rhodx is set in lem and only needs to be updated between eddies.)
+// 
+// @param dt length of time to integrate for
 
 void data_combustion::advance_trn(double dt) {
 
@@ -310,6 +323,7 @@ void data_combustion::advance_trn(double dt) {
         for(size_t k=0; k<nsp; k++)
             y[I[i]][k] += dt * dydt_trn[i][k];
     }
+    setDx();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -317,6 +331,8 @@ void data_combustion::advance_trn(double dt) {
 // Advance solution using only the source term portion of the rate (integrate 
 // the chemistry in each grid cell).
 // The loop over cells sets variable ime, which is used in other routines to set the rates
+// setDx at the end (shouldn't need to update it during the integration).
+//
 // @param dt length of time to integrate for
 
 void data_combustion::advance_src(double dt) {
@@ -335,6 +351,7 @@ void data_combustion::advance_src(double dt) {
             y[ime][k] = vars[k];
         T[ime] = vars[nvars-1]*Tscale;
     }
+    setDx();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -368,6 +385,9 @@ int rhsf_cvode(sunrealtype t, N_Vector varsCV, N_Vector dvarsdtCV, void *user_da
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+//
+// Set source term portion of rates at grid point ime.
+// @param dvarsdt pointer to array of doubles for the rates (size nvars).
 
 void data_combustion::setRates_src(double *dvarsdt) {
 
@@ -391,11 +411,28 @@ void data_combustion::setRates_src(double *dvarsdt) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+//
+// Compute stable diffusive timescale (based on explicit Euler). 
+// Assuming unity Lewis numbers, so, using thermal diffusivity.
 
 double data_combustion::get_dtmin() {
-    return 0.0;
+
+    double dtmin = numeric_limits<double>::max(); 
+    double dt;
+
+    for(size_t i=0; i<ngrd; i++) {
+        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
+        dt = dx[i]*dx[i]*gas->density()*gas->cp_mass()/trn->thermalConductivity();
+        if(dtmin > dt) dtmin = dt;
+    }
+    return dtmin*0.5;
 }
 ////////////////////////////////////////////////////////////////////////////////
+//
+// Write data file
+// @param dataDir directory to write to
+// @param time time to write into the data file
+// @param prefix fille name prefix
 
 void data_combustion::writeDataFile(const std::string dataDir, const double time, const string prefix) {
 
@@ -442,5 +479,48 @@ void data_combustion::writeDataFile(const std::string dataDir, const double time
     //-----------------
 
     ofile.close();
+}
+////////////////////////////////////////////////////////////////////////////////
+//
+// Interpolate from nonuniform grid (due to Lagrangian dilation during reaction/diffusion) 
+// to uniform grid.
+// (This is not conservative of mass and energy :-(
+// @param xu uniform grid
+//
+// |  *  |     *    | * |        *        |  *  |
+
+void data_combustion::interpolateBackToUniformGrid(const vector<double> &xu) {
+
+    if(xu.size() != ngrd){
+        cerr << "\n\nERROR: xu size should be ngrd\n" << endl;
+        exit(0);
+    }
+    vector<double> x(ngrd);                 // present nonuniform grid
+    x[0] = dx[0]*0.5;
+    for(size_t i=1; i<ngrd; i++)
+        x[i] = x[0] + 0.5*(dx[i-1]+dx[i]);
+
+    //------------ temperature
+
+    vector<double> Tnu(ngrd);              // current nonuniform T profile
+    for(size_t i=0; i<ngrd; i++)           // recombobulate T into Tnu (make Tnu in grid order)
+        Tnu[i] = T[I[i]];
+    linearInterp LI(x, Tnu);       // create interpolator (pointers, so don't update Tnu)
+    for(size_t i=0; i<ngrd; i++)           // copy over and discombobulate
+        T[I[i]] = LI.interp(xu[i]);
+
+    //------------ species mass fractions
+
+    for(size_t k=0; k<nsp; k++) {
+        vector<double> yknu(ngrd);
+        for(size_t i=0; i<ngrd; i++)
+            yknu[i] = y[I[i]][k];
+        linearInterp LI(x, yknu);
+        for(size_t i=0; i<ngrd; i++)
+            y[I[i]][k] = LI.interp(xu[i]);
+    }
+    //----------- reset dx array to be uniform
+
+    dx = vector<double>(ngrd, xu[1]-xu[0]);
 }
 

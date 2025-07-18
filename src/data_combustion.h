@@ -67,12 +67,13 @@ class data_combustion : public data {
                                      const double time, 
                                      const std::string prefix="data");
         void setRates_src(double *dvarsdt);
+        virtual void setRhoDx();
+        virtual void interpolateBackToUniformGrid(const std::vector<double> &xu);
 
     private: 
 
         void setRates_trn();
         std::tuple<std::vector<double>, std::vector<std::vector<double>>> getFluxes();
-        void setRhoDx();
         void setDx();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////

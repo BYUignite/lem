@@ -15,9 +15,11 @@ class LEM {
     //////////////////// DATA MEMBERS //////////////////////
 
     public: 
+
         size_t                                 ngrd;        ///< number of grid cells
         double                                 Ldomain;     ///< domain length
-        double                                 dx;          ///< dx = Ldomain / ngrd
+        double                                 dx;          ///< dx = Ldomain / ngrd (uniform grid spacing)
+        std::vector<double>                    xgrid;       ///< grid center locations (uniform grid)
         std::shared_ptr<data>                  ldata;       ///< lem data object (parent with child)
 
         std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
@@ -30,25 +32,27 @@ class LEM {
         double                                 time;        ///< current simulation time
         double                                 dtFactor;    ///< diffusive timestep size factor
 
-        std::vector<double>                    xgrid;       ///< grid center locations
-
         std::string                            dataDir;     ///< output directory
+        std::string                            caseType;    ///< case type
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     private:
+
         void tripletMap(const size_t istart, const size_t ntm);
         std::tuple<size_t, size_t> sampleEddyLocationSize();
         double sampleEddyTime();
         void advanceTransportEquations(const double dtAdvance, const double dtWrite);
 
     public:
+
         void solve(const double tRun, const double dtWrite);
 
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
+
         LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
             const double _N_eta, const double _C_lambda, const double _dtfactor, 
             const std::string _dataDir, const std::string _caseType);

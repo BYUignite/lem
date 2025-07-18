@@ -29,6 +29,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     dtFactor(_dtFactor),
     dataDir(_dataDir),
     time(0.0),
+    caseType(_caseType),
     rand01(uniform_real_distribution<double>(0.0, 1.0)) {
 
     //-----------
@@ -53,14 +54,14 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //----------- set ldata
 
-    if(_caseType == "scalar")
+    if(caseType == "scalar")
         ldata = make_shared<data_scalar>(ngrd, Ldomain);
 #ifdef REACTIONS
-    else if(_caseType == "combustion")
+    else if(caseType == "combustion")
         ldata = make_shared<data_combustion>(ngrd, Ldomain);
 #endif
     else {
-        cout << "\n\nERROR: unknown caseType: " << _caseType << endl << endl;
+        cout << "\n\nERROR: unknown caseType: " << caseType << endl << endl;
         exit(0);
     }
 
@@ -204,6 +205,9 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
     static double tNextWrite = dtWrite;
     bool doWrite = false;
 
+    if(ldata->squishyGrid)
+        ldata->setRhoDx();
+
     while (time < tAdvanceTo) {
         dtStep = dtStepNominal;
 
@@ -224,4 +228,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = false;
         }
     }
+
+    ldata->interpolateBackToUniformGrid(xgrid);
+
 }
