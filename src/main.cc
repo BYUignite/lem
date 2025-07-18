@@ -49,7 +49,7 @@ int main(int nargs, char* argv[]) {
 
     //-------------- Solve LEM
 
-    //lem.solve(tRun, dtWrite);
+    lem.solve(tRun, dtWrite);
 
     //--------------
 

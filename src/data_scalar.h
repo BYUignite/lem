@@ -23,18 +23,20 @@ class data_scalar : public data {
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-        virtual void setRates_trn();
+        virtual void   advance_trn(double dt);
         virtual double get_dtmin() { return 0.5*dx*dx/D; }           ///< minimum transport-based timestep size (explicit euler stability)
-        virtual void writeDataFile(const std::string dataDir, 
-                                   const double time, 
-                                   const std::string prefix="data");
-
+        virtual void   writeDataFile(const std::string dataDir, 
+                                     const double time, 
+                                     const std::string prefix="data");
     private: 
+
+        void setRates_trn();
         std:: vector<double> getFluxes();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
+
         data_scalar(){};
         data_scalar(const size_t _ngrd, const double _Ldomain);
 };

@@ -1,3 +1,4 @@
+caseType:  combustion   # combustion or scalar
 Ldomain:   0.02         # domain length (m)
 Li:        0.02         # integral scale (m)
 k:         1.0          # turbulent kinetic energy (m2/s2)
@@ -27,5 +28,5 @@ case_data:                # case specific parameters (see data_*.cc)
     CH4: 1.0
 
   initial_condition:        # tanh transition
-    f_fuel: 0.1               # fraction of domain
-    tran:   0.02              # tanh transition width (fraction of domain)
+    f_fuel: 0.2               # fraction of domain
+    tran:   0.05              # tanh transition width (fraction of domain)

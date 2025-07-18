@@ -6,6 +6,7 @@
 #include "cantera/kinetics.h"
 #include "integrator_cvode.h"
 #include "streams.h"
+
 #include <memory>
 #include <vector>
 #include <string>
@@ -29,13 +30,14 @@ class data_combustion : public data {
         std::vector<double>                   cp;                 ///< heat capacity (J/kg*K)
 
         double                                P;                  ///< system pressure (Pa)
-        std::vector<double>                   T;                  ///< scalar data (mixture fraction)
+
+        std::vector<double>                   T;                  ///< temperature [I[igrid]]
         double                                T_bclo = 0.0;       ///< left boundary condition, reset from input file
         double                                T_bchi = 1.0;       ///< right boundary condition, reset from input file
         char                                  T_bclo_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann boundary on left/lo (Neumann is heat flux)
         char                                  T_bchi_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann boundary on right/hi (Neumann is heat flux)
 
-        std::vector<std::vector<double>>      y;                  ///< species mass fractions y[i_grid][k_species]
+        std::vector<std::vector<double>>      y;                  ///< species mass fractions y[I[i_grid]][k_species]
         char                                  y_bclo_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann bc on left/lo
         char                                  y_bchi_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann bc on right/hi
 
@@ -45,27 +47,38 @@ class data_combustion : public data {
         std::vector<double>                   y1;                 ///< mass fractions of mixf=1 stream
 
         std::vector<double>                   dTdt_trn;           ///< temperature equation rate due to transport
-        std::vector<std::vector<double>>      dydt_trn;           ///< species equations rates due to transport
+        std::vector<std::vector<double>>      dydt_trn;           ///< species equations rates due to transport [igrid][ksp]
+
+        size_t                                ime;                ///< grid cell being worked on for advance_src
+        double                                Tscale = 5000;      ///< temperature scale factor for normalization for cvode
+
+    private: 
 
         std::shared_ptr<integrator_cvode>     integrator;         ///< cvode interface
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-        virtual void setRates_trn();
-        void setRates_src(const double *vars, double *dvarsdt);
+    public: 
+
+        virtual void   advance_trn(double dt);
+        virtual void   advance_src(double dt);
         virtual double get_dtmin();
-        virtual void writeDataFile(const std::string dataDir, 
-                                   const double time, 
-                                   const std::string prefix="data");
+        virtual void   writeDataFile(const std::string dataDir, 
+                                     const double time, 
+                                     const std::string prefix="data");
+        void setRates_src(double *dvarsdt);
 
     private: 
+
+        void setRates_trn();
+        std::tuple<std::vector<double>, std::vector<std::vector<double>>> getFluxes();
         void setRhoDx();
         void setDx();
-        std::tuple<std::vector<double>, std::vector<std::vector<double>>> getFluxes();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     public: 
+
         data_combustion(){};
         data_combustion(const size_t _ngrd, const double _Ldomain);
 };

@@ -17,10 +17,6 @@ data_scalar::data_scalar(const size_t _ngrd, const double _Ldomain) :
     dmixfdt_trn(vector<double>(ngrd,0.0)) {
 
     nvars = 1;
-    vars.resize(nvars);
-    rates_trn.resize(nvars);
-    vars[0] = &mixf;
-    rates_trn[0] = &dmixfdt_trn;
 
     for(size_t i=0; i<ngrd; i++)
         mixf[i] = i < ngrd/2 ? 0.0 : 1.0;
@@ -94,6 +90,16 @@ void data_scalar::setRates_trn() {
         dmixfdt_trn[i] = -(flux_mixf[i+1] - flux_mixf[i])/dx;
 
 }
+////////////////////////////////////////////////////////////////////////////////
+
+void data_scalar::advance_trn(double dt) {
+
+    setRates_trn();
+
+    for(size_t i=0; i<ngrd; i++)
+        mixf[I[i]] += dt * dmixfdt_trn[i];
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 void data_scalar::writeDataFile(const std::string dataDir, const double time, const string prefix) {

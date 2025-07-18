@@ -6,6 +6,8 @@
 #include <nvector/nvector_serial.h>    // access to serial N_Vector
 #include <sunmatrix/sunmatrix_dense.h> // access to dense SUNMatrix
 #include <sunlinsol/sunlinsol_dense.h> // access to dense SUNLinearSolver
+#include <sunmatrix/sunmatrix_band.h>  // access to dense SUNMatrix
+#include <sunlinsol/sunlinsol_band.h>  // access to dense SUNLinearSolver
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
@@ -34,13 +36,15 @@ public:
 
 //////////////////////////////////////////////////////////
 ///
-/// Constructor function
+/// Constructor function for banded systems
 /// @param Func       \input pointer to right-hand-side function (rates) for the problem being solved
 /// @param _user_data \inout point to user's class object with data and functions needed to compute the rates
 /// @param _nvar      \input number of variables being solved
 /// @param _rtol      \input relative tolerance for all variables
 /// @param _atol      \input vector of absolute tolerances for all variables
-/// @param y          \input initial condition of variables
+/// @param _mu        \input location of upper diagonal in the banded matrix for solution
+/// @param _ml        \input location of lower diagonal in the banded matrix for solution
+/// @param _y0        \input initial condition of variables
 ///
 //////////////////////////////////////////////////////////
 
@@ -50,7 +54,9 @@ integrator_cvode(
                  const int                  _nvar, 
                  const double               _rtol,
                  const std::vector<double> &_atol,
-                 std::vector<double>       &y) :
+                 const int                  _mu,
+                 const int                  _ml,
+                 std::vector<double>       &_y0 ) :
                      nvar(_nvar),
                      rtol(_rtol) {
 
@@ -59,7 +65,7 @@ integrator_cvode(
     vars = N_VNew_Serial(nvar, sun);
     atol = N_VNew_Serial(nvar, sun);
     for(int k=0; k<nvar; ++k) {
-        NV_Ith_S(vars, k) = y[k];
+        NV_Ith_S(vars, k) = _y0[k];
         NV_Ith_S(atol, k) = _atol[k];
     }
 
@@ -69,23 +75,65 @@ integrator_cvode(
     rv   = CVodeSVtolerances(cmem, rtol, atol);
     rv   = CVodeSetMaxNumSteps(cmem, 20000); //5000);
 
-    J    = SUNDenseMatrix(nvar, nvar, sun);         // linear solver matrix J
-    LS   = SUNLinSol_Dense(vars, J, sun);     // set linear solver
-    rv   = CVodeSetLinearSolver(cmem, LS, J); // associate matrix J and solver LS
+    J    = SUNBandMatrix(nvar, _mu, _ml, sun);   // linear solver matrix J
+    LS   = SUNLinSol_Band(vars, J, sun);          // set linear solver
+    rv   = CVodeSetLinearSolver(cmem, LS, J);  // associate matrix J and solver LS
+}
+
+//////////////////////////////////////////////////////////
+///
+/// Constructor function for dense systems
+/// @param Func       \input pointer to right-hand-side function (rates) for the problem being solved
+/// @param _user_data \inout point to user's class object with data and functions needed to compute the rates
+/// @param _nvar      \input number of variables being solved
+/// @param _rtol      \input relative tolerance for all variables
+/// @param _atol      \input vector of absolute tolerances for all variables
+/// @param _y0        \input initial condition of variables
+///
+//////////////////////////////////////////////////////////
+
+integrator_cvode(
+                 int (*Func)(sunrealtype, N_Vector, N_Vector, void*),
+                 void *                     _user_data,
+                 const int                  _nvar, 
+                 const double               _rtol,
+                 const std::vector<double> &_atol,
+                 std::vector<double>       &_y0 ) :
+                     nvar(_nvar),
+                     rtol(_rtol) {
+
+    rv = SUNContext_Create(SUN_COMM_NULL, &sun);
+
+    vars = N_VNew_Serial(nvar, sun);
+    atol = N_VNew_Serial(nvar, sun);
+    for(int k=0; k<nvar; ++k) {
+        NV_Ith_S(vars, k) = _y0[k];
+        NV_Ith_S(atol, k) = _atol[k];
+    }
+
+    cmem = CVodeCreate(CV_BDF, sun);
+    rv   = CVodeSetUserData(cmem, _user_data);
+    rv   = CVodeInit(cmem, Func, 0.0, vars);
+    rv   = CVodeSVtolerances(cmem, rtol, atol);
+    rv   = CVodeSetMaxNumSteps(cmem, 20000); //5000);
+
+    J    = SUNDenseMatrix(nvar, nvar, sun);   // linear solver matrix J
+    LS   = SUNLinSol_Dense(vars, J, sun);          // set linear solver
+    rv   = CVodeSetLinearSolver(cmem, LS, J);  // associate matrix J and solver LS
 }
 
 //////////////////////////////////////////////////////////
 ///
 /// Main interface: integrate the ODE system
-/// @param y  \inout vector of variables being solved (and initial condition)
-/// @param dt \input time to integrate for.
+/// @param u  \inout vector of variables being solved (and initial condition)
+/// @param dt \input time to intigrate for.
 ///
 //////////////////////////////////////////////////////////
 
-int integrate(std::vector<double> &y, const sunrealtype dt) {
+int integrate(std::vector<double> &u, const sunrealtype dt) {
 
     for(int k=0; k<nvar; ++k)
-        NV_Ith_S(vars, k) = y[k];
+        NV_Ith_S(vars, k) = u[k];
 
     sunrealtype t;
 
@@ -93,7 +141,7 @@ int integrate(std::vector<double> &y, const sunrealtype dt) {
     rv = CVode(cmem, dt, vars, &t, CV_NORMAL);
 
     for(int k=0; k<nvar; ++k)
-        y[k] = NV_Ith_S(vars,k);
+        u[k] = NV_Ith_S(vars,k);
 
     return rv;
 }

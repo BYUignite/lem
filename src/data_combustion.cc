@@ -33,7 +33,7 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
     kin  = csol->kinetics();
 
     nsp   = gas->nSpecies();
-    nvars = nsp+1;
+    nvars = nsp+1;                                 // y species mass fractions, T
 
     dx = vector<double>(ngrd, _Ldomain/ngrd);
     rhodx.resize(ngrd);
@@ -46,7 +46,7 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
     T.resize(ngrd, 300.0);
     dTdt_trn.resize(ngrd, 0.0);
     y = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
-    dydt_trn = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
+    dydt_trn = vector<vector<double>>(nsp, vector<double>(ngrd, 0.0));
     dTdt_trn = vector<double>(ngrd, 0.0);
 
     y_bclo_type = inputFile["case_data"]["y_bclo_type"].as<char>();
@@ -106,6 +106,11 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
     vector<double> atol(nvars, 1.0);           // noise level of the given variable
     for(int i=0; i<nvars; i++)
         atol[i] = 1E-12;
+
+    vector<double> vars(nvars);                // initial vars for setup of integrator; is reset when advance
+    for(size_t k=0; k<nsp; k++)
+        vars[k] = y[0][k];
+    vars[nvars-1] = T[0]/Tscale;
 
     integrator = make_shared<integrator_cvode>(rhsf_cvode, this, nvars, rtol, atol, vars);
 
@@ -293,10 +298,98 @@ void data_combustion::setRates_trn() {
     }
 }
 ////////////////////////////////////////////////////////////////////////////////
+//
+// advance solution using only transport portion of the rate
 
-void data_combustion::setRates_src(const double *vars, double *dvarsdt) {
+void data_combustion::advance_trn(double dt) {
 
+    setRates_trn();
+
+    for(size_t i=0; i<ngrd; i++) {
+        T[I[i]] += dt * dTdt_trn[i];
+        for(size_t k=0; k<nsp; k++)
+            y[I[i]][k] += dt * dydt_trn[i][k];
+    }
 }
+
+////////////////////////////////////////////////////////////////////////////////
+//
+// Advance solution using only the source term portion of the rate (integrate 
+// the chemistry in each grid cell).
+// The loop over cells sets variable ime, which is used in other routines to set the rates
+// @param dt length of time to integrate for
+
+void data_combustion::advance_src(double dt) {
+
+    vector<double> vars(nvars);                // list of variable initial conditions and solution for integrator
+
+    for(ime=0; ime<ngrd; ime++) {              // ime is a data member, used elsewhere
+
+        for(size_t k=0; k<nsp; k++)
+            vars[k] = y[ime][k];
+        vars[nvars-1] = T[ime]/Tscale;
+
+        integrator->integrate(vars, dt);       // integrate (cvode) calls rhsf_cvode which cas setRates_src
+
+        for(size_t k=0; k<nsp; k++)
+            y[ime][k] = vars[k];
+        T[ime] = vars[nvars-1]*Tscale;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///
+/// CVODE interface; CVODE calls this function, which then calls user_data's rhsf 
+/// @param t         \input current time (not used here as there are no explicit time dependencies, like S(t)
+/// @param varsCV    \input cvode variables (all vars at all grid points)
+/// @param dvarsdtCV \output cvode rates of all variables (all vars at all grid points)
+/// @param user_data \inout pointer to user data ("this" ignis object).
+///
+////////////////////////////////////////////////////////////////////////////////
+
+int rhsf_cvode(sunrealtype t, N_Vector varsCV, N_Vector dvarsdtCV, void *user_data) {
+
+    data_combustion *cmb = static_cast<data_combustion *>(user_data);
+
+    double *cvVars    = N_VGetArrayPointer(varsCV);
+    double *dvarsdt = N_VGetArrayPointer(dvarsdtCV);
+
+    //---------- recover variables from cvode
+
+    for(size_t k=0; k<cmb->nsp; k++)
+        cmb->y[cmb->ime][k] = cvVars[k];
+    cmb->T[cmb->ime] = cvVars[cmb->nvars-1]*cmb->Tscale;
+
+    //----------
+
+    cmb->setRates_src(dvarsdt);
+
+    return 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+void data_combustion::setRates_src(double *dvarsdt) {
+
+    gas->setState_TPY(T[ime], P, &y[ime][0]);
+
+    double rho = gas->density();
+    vector<double> rr(nsp);
+    kin->getNetProductionRates(&rr[0]);
+    for(size_t k=0; k<nsp; k++)
+        dvarsdt[k] = rr[k] * gas->molecularWeight(k)/rho;
+
+    vector<double> hsp(nsp);
+    gas->getEnthalpy_RT(&hsp[0]);                                      // (h/RT)
+    for(size_t k=0; k<nsp; k++)
+        hsp[k] *= T[ime]*Cantera::GasConstant/gas->molecularWeight(k); // hsp (=) J/kg
+    dvarsdt[nvars-1] = 0.0;
+    for(size_t k=0; k<nsp; k++)
+        dvarsdt[nvars-1] -= hsp[k] * dvarsdt[k];
+    dvarsdt[nvars-1] /= gas->cp_mass();
+    dvarsdt[nvars-1] /= Tscale;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 double data_combustion::get_dtmin() {
@@ -336,7 +429,7 @@ void data_combustion::writeDataFile(const std::string dataDir, const double time
 
     double x = 0.5*dx[0];
     for(size_t i=0; i<ngrd; i++){
-        gas->setState_TPY(T0, P, &y[i][0]);
+        gas->setState_TPY(T[i], P, &y[i][0]);
         ofile << endl << setw(19) << x 
                       << setw(19) << strm.getMixtureFraction(&y[i][0])
                       << setw(19) << T[i]
@@ -351,24 +444,3 @@ void data_combustion::writeDataFile(const std::string dataDir, const double time
     ofile.close();
 }
 
-////////////////////////////////////////////////////////////////////////////////
-///
-/// CVODE interface; CVODE calls this function, which then calls user_data's rhsf 
-/// @param t         \input current time (not used here as there are no explicit time dependencies, like S(t)
-/// @param varsCV    \input cvode variables (all vars at all grid points)
-/// @param dvarsdtCV \output cvode rates of all variables (all vars at all grid points)
-/// @param user_data \inout pointer to user data ("this" ignis object).
-///
-////////////////////////////////////////////////////////////////////////////////
-
-int rhsf_cvode(sunrealtype t, N_Vector varsCV, N_Vector dvarsdtCV, void *user_data) {
-
-    data_combustion *cmb = static_cast<data_combustion *>(user_data);
-
-    double *vars    = N_VGetArrayPointer(varsCV);
-    double *dvarsdt = N_VGetArrayPointer(dvarsdtCV);
-
-    cmb->setRates_src(vars, dvarsdt);
-
-    return 0;
-}

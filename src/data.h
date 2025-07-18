@@ -17,17 +17,16 @@ class data {
         std::vector<size_t>               I;         ///< index array
 
         size_t                            nvars;     ///< number of transported variables
-        std::vector<std::vector<double>*> vars;      ///< vector of pointers to transported variable data
-        std::vector<std::vector<double>*> rates_trn; ///< vector of pointers to transported variable rates
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     public:
-        virtual void setRates_trn(){};                     ///< tranport portion of variable rates
+        virtual void   advance_trn(double dt){}
+        virtual void   advance_src(double dt){}
         virtual double get_dtmin(){ return 0; }           ///< minimum transport-based timestep size
-        virtual void writeDataFile(const std::string dataDir, 
-                                   const double time, 
-                                   const std::string prefix="data"){} ///< minimum transport-based timestep size
+        virtual void   writeDataFile(const std::string dataDir, 
+                                     const double time, 
+                                     const std::string prefix="data"){} ///< minimum transport-based timestep size
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     

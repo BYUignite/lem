@@ -21,18 +21,20 @@ endif()
 
 set_property(TARGET lem.x PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)  # adds LC_RPATH to executable
 
-find_library(YAML yaml-cpp)
 target_include_directories(lem.x PRIVATE "$ENV{CONDA_PREFIX}/include")
+target_link_directories(lem.x PRIVATE "$ENV{CONDA_PREFIX}/lib")
+
+find_library(YAML yaml-cpp)
 target_link_libraries(lem.x ${YAML})
 
 if(REACTIONS)
     add_compile_definitions(REACTIONS)
 
     find_library(CANTERA NAMES cantera_shared cantera)
-    find_library(SUNCV   sundials_cvodes)
-    find_library(SUNNV   sundials_nvecserial)
-    target_link_directories(lem.x PRIVATE "$ENV{CONDA_PREFIX}/lib")
-    target_link_libraries(lem.x ${CANTERA} ${SUNCV} ${SUNNV})
+    find_library(SUNCV   sundials_cvode)
+    find_library(SUNCORE sundials_core)
+
+    target_link_libraries(lem.x ${CANTERA} ${SUNCV} ${SUNCORE})
 endif()
 
 #--------------------
