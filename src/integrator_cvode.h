@@ -6,8 +6,6 @@
 #include <nvector/nvector_serial.h>    // access to serial N_Vector
 #include <sunmatrix/sunmatrix_dense.h> // access to dense SUNMatrix
 #include <sunlinsol/sunlinsol_dense.h> // access to dense SUNLinearSolver
-#include <sunmatrix/sunmatrix_band.h>  // access to dense SUNMatrix
-#include <sunlinsol/sunlinsol_band.h>  // access to dense SUNLinearSolver
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
@@ -42,21 +40,17 @@ public:
 /// @param _nvar      \input number of variables being solved
 /// @param _rtol      \input relative tolerance for all variables
 /// @param _atol      \input vector of absolute tolerances for all variables
-/// @param mu         \input location of upper diagonal in the banded matrix for solution
-/// @param ml         \input location of lower diagonal in the banded matrix for solution
 /// @param y          \input initial condition of variables
 ///
 //////////////////////////////////////////////////////////
 
 integrator_cvode(
                  int (*Func)(sunrealtype, N_Vector, N_Vector, void*),
-                 void *                _user_data,
-                 const int             _nvar, 
-                 const double          _rtol,
+                 void *                     _user_data,
+                 const int                  _nvar, 
+                 const double               _rtol,
                  const std::vector<double> &_atol,
-                 const int             mu,
-                 const int             ml,
-                 std::vector<double>  &y) :
+                 std::vector<double>       &y) :
                      nvar(_nvar),
                      rtol(_rtol) {
 
@@ -75,16 +69,16 @@ integrator_cvode(
     rv   = CVodeSVtolerances(cmem, rtol, atol);
     rv   = CVodeSetMaxNumSteps(cmem, 20000); //5000);
 
-    J    = SUNBandMatrix(nvar, mu, ml, sun);   // linear solver matrix J
-    LS   = SUNLinSol_Band(vars, J, sun);          // set linear solver
-    rv   = CVodeSetLinearSolver(cmem, LS, J);  // associate matrix J and solver LS
+    J    = SUNDenseMatrix(nvar, nvar, sun);         // linear solver matrix J
+    LS   = SUNLinSol_Dense(vars, J, sun);     // set linear solver
+    rv   = CVodeSetLinearSolver(cmem, LS, J); // associate matrix J and solver LS
 }
 
 //////////////////////////////////////////////////////////
 ///
 /// Main interface: integrate the ODE system
 /// @param y  \inout vector of variables being solved (and initial condition)
-/// @param dt \input time to intigrate for.
+/// @param dt \input time to integrate for.
 ///
 //////////////////////////////////////////////////////////
 
