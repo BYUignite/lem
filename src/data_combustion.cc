@@ -39,17 +39,13 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
 
     dx = vector<double>(ngrd, _Ldomain/ngrd);
     rhodx.resize(ngrd);
-    cp.resize(ngrd);
 
     //-------- 
 
     P = inputFile["case_data"]["P"].as<double>();
 
     T.resize(ngrd, 300.0);
-    dTdt_trn.resize(ngrd, 0.0);
     y = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
-    dydt_trn = vector<vector<double>>(ngrd, vector<double>(nsp, 0.0));
-    dTdt_trn = vector<double>(ngrd, 0.0);
 
     y_bclo_type = inputFile["case_data"]["y_bclo_type"].as<char>();
     T_bclo_type = inputFile["case_data"]["T_bclo_type"].as<char>();
@@ -125,12 +121,17 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
 ////////////////////////////////////////////////////////////////////////////////
 //
 // Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
+// Also returns the heat capacity profile
+// @return tuple of heat flux, species flux, cp, hk (species enthalpies at each grid pt)
 //
 // 0   1   2   3   4
 // | * | * | * | * |
 //   0   1   2   3 
 
-tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
+tuple< vector<double>, 
+       vector<vector<double>>,
+       vector<double>,
+       vector<vector<double>> > data_combustion::getFluxesCpHk() {
 
     vector<vector<double>> jflx(ngrd+1, vector<double>(nsp,0.0));    // species fluxes [igrid][kspecies]
     double jstar;                    // correction flux so that all fluxes sum to zero. This is equal to using a correction velocity
@@ -144,7 +145,6 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     else if(y_bclo_type=='d') {
         gas->setState_TPY(T0, P, &y0[0]);
         double rholo = gas->density();
-        double tcondlo = trn->thermalConductivity();
         vector<double> Dlo(nsp);
         vector<double> hlo(nsp);
         trn->getMixDiffCoeffs(&Dlo[0]);
@@ -156,6 +156,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         for(size_t k=0; k<nsp; k++) {
             jflx[0][k] = -rholo*Dlo[k]*( (y[I[0]][k]-y0[k]) +
                                          y0[k]/Mlo*(Mgrid0-Mlo) ) / (0.5*dx[0]);
+            //jflx[0][k] = -rholo*Dlo[k]*(y[I[0]][k]-y0[k])/(0.5*dx[0]);
             jstar += jflx[0][k];
             hlo[k] *= T0*Cantera::GasConstant/gas->molecularWeight(k); // J/kg species k
         }
@@ -163,7 +164,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
             jflx[0][k] -= y0[k]*jstar;
             qflx[0]    += jflx[0][k]*hlo[k];
         }
-        qflx[0] += -tcondlo*(T[I[0]]-T0)/(0.5*dx[0]);
+        qflx[0] -= trn->thermalConductivity()*(T[I[0]]-T0)/(0.5*dx[0]);
     }
     else {
         cerr << "\n\nERROR: y_bclo_type unknown\n" << endl;
@@ -175,10 +176,15 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     //------------ set mean molecular weight at cell centers
 
     vector<double> M(ngrd);             // interior cell values
-    for(size_t i=0; i<ngrd; i++){        // set M at grid centers
+    vector<double> cp(ngrd);            // interior cell values
+    vector<vector<double>> hk(ngrd, vector<double>(nsp));
+    for(size_t i=0; i<ngrd; i++){       // set M at grid centers
         gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
         M[i] = gas->meanMolecularWeight();
         cp[i] = gas->cp_mass();
+        gas->getEnthalpy_RT(&hk[i][0]);
+        for(size_t k=0; k<nsp; k++) 
+            hk[i][k] *= T[i]*Cantera::GasConstant/gas->molecularWeight(k);
     }
 
     //------------ set face properties and fill fluxes
@@ -189,9 +195,9 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     vector<double> Df(nsp);          // interior face diffusivities m2/s
     vector<double> yf(nsp);          // interior face species mass fractions
     vector<double> hf(nsp);          // interior face species enthalpies J/kg
-
     double Tf;                       // face temperture by interpolation
     double w;                        // interpolation weight; phif = phi[i-1]*w + phi[i]*(1-w)
+
     for(size_t i=1; i<ngrd; i++) {   // for ngrd=4; fill faces 1, 2, 3 (ignore 0; convenient for indexing)
         w = dx[i]/(dx[i-1]+dx[i]);
         Tf = T[I[i-1]]*w + T[I[i]]*(1-w);
@@ -200,7 +206,6 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         gas->setState_TPY(Tf, P, &yf[0]);
         rhof   = gas->density();
         Mf     = gas->meanMolecularWeight();
-        tcondf = trn->thermalConductivity();
         trn->getMixDiffCoeffs(&Df[0]);
         gas->getEnthalpy_RT(&hf[0]);
         for(size_t k=0; k<nsp; k++) 
@@ -212,13 +217,14 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         for(size_t k=0; k<nsp; k++) {
             jflx[i][k] = -rhof*Df[k]*( (y[I[i]][k]-y[I[i-1]][k]) + 
                                        yf[k]/Mf*(M[i]-M[i-1]) ) / (0.5*(dx[i-1]+dx[i]));
+            //jflx[i][k] = -rhof*Df[k]* (y[I[i]][k]-y[I[i-1]][k]) / (0.5*(dx[i-1]+dx[i]));
             jstar += jflx[i][k];
         }
         for(size_t k=0; k<nsp; k++) {
-            jflx[i][k] -= y[I[i]][k]*jstar;
+            jflx[i][k] -= yf[k]*jstar;
             qflx[i]    += jflx[i][k]*hf[k];
         }
-        qflx[i] += -tcondf*(T[I[i]]-T[I[i-1]])/(0.5*(dx[i-1]+dx[i]));
+        qflx[i] -= trn->thermalConductivity()*(T[I[i]]-T[I[i-1]])/(0.5*(dx[i-1]+dx[i]));
     }
 
     ////////////// right boundary
@@ -228,7 +234,6 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
     else if(y_bchi_type=='d') {
         gas->setState_TPY(T1, P, &y1[0]);
         double rhohi = gas->density();
-        double tcondhi = trn->thermalConductivity();
         vector<double> Dhi(nsp);
         vector<double> hhi(nsp);
         trn->getMixDiffCoeffs(&Dhi[0]);
@@ -240,6 +245,7 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
         for(size_t k=0; k<nsp-1; k++) {
             jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[I[ngrd-1]][k]) +
                                               y1[k]/Mhi*(Mhi-MgridEnd) ) / (0.5*dx[ngrd-1]);
+            //jflx[ngrd-1][k] = -rhohi*Dhi[k]* (y1[k]-y[I[ngrd-1]][k]) / (0.5*dx[ngrd-1]);
             jstar += jflx[ngrd-1][k];
             hhi[k] *= T1*Cantera::GasConstant/gas->molecularWeight(k);
         }
@@ -247,41 +253,20 @@ tuple<vector<double>, vector<vector<double>>> data_combustion::getFluxes() {
             jflx[ngrd-1][k] -= y1[k]*jstar;
             qflx[ngrd-1]    += jflx[ngrd-1][k]*hhi[k];
         }
-        qflx[ngrd-1] += -tcondhi*(T1 - T[I[ngrd-1]])/(0.5*dx[ngrd-1]);
+        qflx[ngrd-1] -= trn->thermalConductivity()*(T1 - T[I[ngrd-1]])/(0.5*dx[ngrd-1]);
     }
     else {
         cerr << "\n\nERROR: y_bchi_type unknown\n" << endl;
         exit(0);
     }
 
-    return {qflx, jflx};
+    return {qflx, jflx, cp, hk};
 }
-////////////////////////////////////////////////////////////////////////////////
-//
-// compute product rho*dx. This is constant during reaction/dilatation
-
-void data_combustion::setRhoDx() {
-    for(size_t i=0; i<ngrd; i++) {
-        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
-        rhodx[i] = gas->density()*dx[i];
-    }
-}
-////////////////////////////////////////////////////////////////////////////////
-// compute dx as dx = rhodx/rho to update dx during reaction/dilatation
-
-void data_combustion::setDx() {
-    for(size_t i=0; i<ngrd; i++) {
-        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
-        dx[i] = rhodx[i]/gas->density();
-    }
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 //
 // Set dy/dt and dT/dt at each cell on the physical ordered grid:
 // Rate computed at point i should be applied to cell I[i].
 // Only the transport portion of the rate is computed here.
-// Density (rho) is updated in getFluxes.
 // Qrad/(rho*cp) is added to the dT/dt equation if radiation is present; Q (=) W/m3
 //
 // dy/dt = -(j_e-j_w)/(rho*dx)      + [m'''/(rho*dx)]
@@ -292,19 +277,28 @@ void data_combustion::setDx() {
 // | * | * | * | * |
 //   0   1   2   3 
 
-void data_combustion::setRates_trn() {
+tuple< vector<double>,
+       vector<vector<double>> > data_combustion::getRates_trn() {
 
     //--------- compute heat and species fluxes
 
-    auto [qflx, jflx] = getFluxes();
+    auto [qflx, jflx, cp, hk] = getFluxesCpHk();
 
     //--------- evaluate transport portion of rates
 
+    vector<double> dTdt_trn(ngrd, 0.0);
+    vector<vector<double>> dydt_trn(ngrd, vector<double>(nsp));
+
     for(size_t i=0; i<ngrd; i++) {
-        dTdt_trn[i] = -(qflx[i+1] - qflx[i])/(cp[i]*rhodx[i]);
-        for(size_t k=0; k<nsp; k++)
+        for(size_t k=0; k<nsp; k++) {
             dydt_trn[i][k] = -(jflx[i+1][k] - jflx[i][k])/(rhodx[i]);
+            dTdt_trn[i] -= hk[i][k]*dydt_trn[i][k];
+        }
+        dTdt_trn[i] -= (qflx[i+1] - qflx[i])/rhodx[i];
+        dTdt_trn[i] /= cp[i];
     }
+
+    return {dTdt_trn, dydt_trn};
 }
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -316,7 +310,7 @@ void data_combustion::setRates_trn() {
 
 void data_combustion::advance_trn(double dt) {
 
-    setRates_trn();
+    auto [dTdt_trn, dydt_trn] = getRates_trn();
 
     for(size_t i=0; i<ngrd; i++) {
         T[I[i]] += dt * dTdt_trn[i];
@@ -429,6 +423,26 @@ double data_combustion::get_dtmin() {
 }
 ////////////////////////////////////////////////////////////////////////////////
 //
+// compute product rho*dx. This is constant during reaction/dilatation
+
+void data_combustion::setRhoDx() {
+    for(size_t i=0; i<ngrd; i++) {
+        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
+        rhodx[i] = gas->density()*dx[i];
+    }
+}
+////////////////////////////////////////////////////////////////////////////////
+// compute dx as dx = rhodx/rho to update dx during reaction/dilatation
+
+void data_combustion::setDx() {
+    for(size_t i=0; i<ngrd; i++) {
+        gas->setState_TPY(T[I[i]], P, &y[I[i]][0]);
+        dx[i] = rhodx[i]/gas->density();
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+//
 // Write data file
 // @param dataDir directory to write to
 // @param time time to write into the data file
@@ -495,18 +509,27 @@ void data_combustion::interpolateBackToUniformGrid(const vector<double> &xu) {
         cerr << "\n\nERROR: xu size should be ngrd\n" << endl;
         exit(0);
     }
-    vector<double> x(ngrd);                 // present nonuniform grid
-    x[0] = dx[0]*0.5;
+    //------------ set nonuniform grid
+
+    double dxu = xu[1] - xu[0];               // uniform grid spacing
+
+    vector<double> xnu(ngrd);                 // nonuniform grid
+    xnu[0] = dx[0]*0.5;
     for(size_t i=1; i<ngrd; i++)
-        x[i] = x[i-1] + 0.5*(dx[i-1]+dx[i]);
+        xnu[i] = xnu[i-1] + 0.5*(dx[i-1]+dx[i]);
+
+    double Ld = xnu[ngrd-1] + 0.5*dx[ngrd-1]; // expanded or contracted domain
+    double xshift = 0.5*(dxu*ngrd - Ld);      // shift to match the domain centers
+    for(size_t i=0; i<ngrd; i++)              // apply the shift
+        xnu[i] -= xshift;
 
     //------------ temperature
 
-    vector<double> Tnu(ngrd);              // current nonuniform T profile
-    for(size_t i=0; i<ngrd; i++)           // recombobulate T into Tnu (make Tnu in grid order)
+    vector<double> Tnu(ngrd);                 // current nonuniform T profile
+    for(size_t i=0; i<ngrd; i++)              // recombobulate T into Tnu (make Tnu in grid order)
         Tnu[i] = T[I[i]];
-    linearInterp LI(x, Tnu);               // create interpolator (pointers, so don't update Tnu)
-    for(size_t i=0; i<ngrd; i++)           // copy over and discombobulate
+    linearInterp LI(xnu, Tnu);                // create interpolator (pointers, so don't update Tnu)
+    for(size_t i=0; i<ngrd; i++)              // copy over and discombobulate
         T[I[i]] = LI.interp(xu[i]);
 
     //------------ species mass fractions
@@ -515,12 +538,11 @@ void data_combustion::interpolateBackToUniformGrid(const vector<double> &xu) {
         vector<double> yknu(ngrd);
         for(size_t i=0; i<ngrd; i++)
             yknu[i] = y[I[i]][k];
-        linearInterp LI(x, yknu);
+        linearInterp LI(xnu, yknu);
         for(size_t i=0; i<ngrd; i++)
             y[I[i]][k] = LI.interp(xu[i]);
     }
     //----------- reset dx array to be uniform
 
-    dx = vector<double>(ngrd, xu[1]-xu[0]);
+    dx = vector<double>(ngrd, dxu);
 }
-

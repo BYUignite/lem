@@ -27,7 +27,6 @@ class data_combustion : public data {
         size_t                                nsp;                ///< number of chemical species
         std::vector<double>                   dx;                 ///< grid cell sizes
         std::vector<double>                   rhodx;              ///< density (kg/m3)
-        std::vector<double>                   cp;                 ///< heat capacity (J/kg*K)
 
         double                                P;                  ///< system pressure (Pa)
 
@@ -45,9 +44,6 @@ class data_combustion : public data {
         double                                T1;                 ///< T for mixf=1 stream (K)
         std::vector<double>                   y0;                 ///< mass fractions of mixf=0 stream
         std::vector<double>                   y1;                 ///< mass fractions of mixf=1 stream
-
-        std::vector<double>                   dTdt_trn;           ///< temperature equation rate due to transport
-        std::vector<std::vector<double>>      dydt_trn;           ///< species equations rates due to transport [igrid][ksp]
 
         size_t                                ime;                ///< grid cell being worked on for advance_src
         double                                Tscale = 5000;      ///< temperature scale factor for normalization for cvode
@@ -72,8 +68,12 @@ class data_combustion : public data {
 
     private: 
 
-        void setRates_trn();
-        std::tuple<std::vector<double>, std::vector<std::vector<double>>> getFluxes();
+        std::tuple< std::vector<double>,
+                    std::vector<std::vector<double>> > getRates_trn();
+        std::tuple< std::vector<double>, 
+                    std::vector<std::vector<double>>,
+                    std::vector<double>,
+                    std::vector<std::vector<double>> > getFluxesCpHk();
         void setDx();
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////

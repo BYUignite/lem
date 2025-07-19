@@ -6,17 +6,19 @@ nu:        1.5E-5       # kinematic viscosity (m2/s)
 tRun:      0.1          # run time (s)
 N_eta:     10.76        # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
 C_lambda:  15           # tuned model parameter ibid.
-dtFactor:  0.5          # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
+dtFactor:  0.05         # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
 dtWrite:   0.001        # time between output file
 
 case_data:                # case specific parameters (see data_*.cc)
   mechanism:   gri30.yaml   # chemical mechanism name
   P:           101325       # system pressure (Pa)
 
-  T_bclo_type: d            # d for Dirichlet, n for Neumann
+  T_bclo_type: n            # d for Dirichlet, n for Neumann
+  T_bclo:      0.0
   y_bclo_type: n            # d for Dirichlet, n for Neumann; if 'n', assumes dydx=0
 
-  T_bchi_type: d            # d for Dirichlet, n for Neumann
+  T_bchi_type: n            # d for Dirichlet, n for Neumann
+  T_bchi:      0.0
   y_bchi_type: n            # d for Dirichlet, n for Neumann; if 'n', assumes dydx=0
 
   T0: 300                   # temperature for mixf=0 stream (K); and left BC for Dirichlet

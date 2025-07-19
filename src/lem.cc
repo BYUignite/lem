@@ -182,7 +182,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
         advanceTransportEquations(tnextEE, dtWrite);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
-        tripletMap(iStartEddy, nEddy);
+        //doldb tripletMap(iStartEddy, nEddy);
         neddies++;
 
         tnextEE = sampleEddyTime();
@@ -205,10 +205,10 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
     static double tNextWrite = dtWrite;
     bool doWrite = false;
 
-    if(ldata->squishyGrid)
-        ldata->setRhoDx();
+    if(ldata->squishyGrid) ldata->setRhoDx();
 
     while (time < tAdvanceTo) {
+
         dtStep = dtStepNominal;
 
         if(time+dtStep > tAdvanceTo) dtStep = tAdvanceTo - time;
@@ -219,16 +219,18 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         }
 
         ldata->advance_trn(dtStep);
-        ldata->advance_src(dtStep);
+        //doldb ldata->advance_src(dtStep);
 
         time += dtStep;
 
         if(doWrite) {
+            if(ldata->squishyGrid) {
+                ldata->interpolateBackToUniformGrid(xgrid);
+                ldata->setRhoDx();
+            }
             ldata->writeDataFile(dataDir, time);
             doWrite = false;
         }
     }
-
-    ldata->interpolateBackToUniformGrid(xgrid);
-
+    if(ldata->squishyGrid) ldata->interpolateBackToUniformGrid(xgrid);
 }
