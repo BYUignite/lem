@@ -182,7 +182,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
         advanceTransportEquations(tnextEE, dtWrite);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
-        tripletMap(iStartEddy, nEddy);
+        //doldb tripletMap(iStartEddy, nEddy);
         neddies++;
 
         tnextEE = sampleEddyTime();

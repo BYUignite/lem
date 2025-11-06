@@ -31,8 +31,6 @@ class data_combustion : public data {
         double                                P;                  ///< system pressure (Pa)
 
         std::vector<double>                   T;                  ///< temperature [I[igrid]]
-        double                                T_bclo = 0.0;       ///< left boundary condition, reset from input file
-        double                                T_bchi = 1.0;       ///< right boundary condition, reset from input file
         char                                  T_bclo_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann boundary on left/lo (Neumann is heat flux)
         char                                  T_bchi_type = 'd';  ///< 'd' or 'n' = Dirichlet or Neumann boundary on right/hi (Neumann is heat flux)
 

@@ -49,21 +49,17 @@ data_combustion::data_combustion(const size_t _ngrd, const double _Ldomain) :
 
     y_bclo_type = inputFile["case_data"]["y_bclo_type"].as<char>();
     T_bclo_type = inputFile["case_data"]["T_bclo_type"].as<char>();
-    if(T_bclo_type=='n') T_bchi = inputFile["case_data"]["T_bclo"].as<double>();
 
     y_bchi_type = inputFile["case_data"]["y_bchi_type"].as<char>();
     T_bchi_type = inputFile["case_data"]["T_bchi_type"].as<char>();
-    if(T_bchi_type=='n') T_bchi = inputFile["case_data"]["T_bchi"].as<double>();
 
     T0 = inputFile["case_data"]["T0"].as<double>();
-    if(T_bclo_type=='d') T_bclo = T0;
     y0 = vector<double>(nsp, 0.0);
     YAML::Node yy = inputFile["case_data"]["y0"];
     for(auto it=yy.begin(); it!=yy.end(); it++)
         y0[gas->speciesIndex(it->first.as<string>())] = it->second.as<double>();
 
     T1 = inputFile["case_data"]["T1"].as<double>();
-    if(T_bchi_type=='d') T_bchi = T1;
     y1 = vector<double>(nsp, 0.0);
     yy = inputFile["case_data"]["y1"];
     for(auto it=yy.begin(); it!=yy.end(); it++)
@@ -164,10 +160,17 @@ tuple< vector<double>,
             jflx[0][k] -= y0[k]*jstar;
             qflx[0]    += jflx[0][k]*hlo[k];
         }
-        qflx[0] -= trn->thermalConductivity()*(T[I[0]]-T0)/(0.5*dx[0]);
     }
     else {
         cerr << "\n\nERROR: y_bclo_type unknown\n" << endl;
+        exit(0);
+    }
+    if(T_bclo_type=='n')
+        qflx[0] += 0.0;
+    else if(T_bclo_type=='d')
+        qflx[0] -= trn->thermalConductivity()*(T[I[0]]-T0)/(0.5*dx[0]);
+    else {
+        cerr << "\n\nERROR: T_bclo_type unknown\n" << endl;
         exit(0);
     }
 
@@ -230,7 +233,7 @@ tuple< vector<double>,
     ////////////// right boundary
 
     if(y_bchi_type=='n')
-        jflx[0] = vector<double>(nsp, 0.0);
+        jflx[ngrd] = vector<double>(nsp, 0.0);
     else if(y_bchi_type=='d') {
         gas->setState_TPY(T1, P, &y1[0]);
         double rhohi = gas->density();
@@ -243,20 +246,28 @@ tuple< vector<double>,
         double MgridEnd = gas->meanMolecularWeight();
         jstar = 0.0;
         for(size_t k=0; k<nsp-1; k++) {
-            jflx[ngrd-1][k] = -rhohi*Dhi[k]*( (y1[k]-y[I[ngrd-1]][k]) +
+            jflx[ngrd][k] = -rhohi*Dhi[k]*( (y1[k]-y[I[ngrd-1]][k]) +
                                               y1[k]/Mhi*(Mhi-MgridEnd) ) / (0.5*dx[ngrd-1]);
             //jflx[ngrd-1][k] = -rhohi*Dhi[k]* (y1[k]-y[I[ngrd-1]][k]) / (0.5*dx[ngrd-1]);
-            jstar += jflx[ngrd-1][k];
+            jstar += jflx[ngrd][k];
             hhi[k] *= T1*Cantera::GasConstant/gas->molecularWeight(k);
         }
         for(size_t k=0; k<nsp; k++) {
-            jflx[ngrd-1][k] -= y1[k]*jstar;
-            qflx[ngrd-1]    += jflx[ngrd-1][k]*hhi[k];
+            jflx[ngrd][k] -= y1[k]*jstar;
+            qflx[ngrd]    += jflx[ngrd][k]*hhi[k];
         }
-        qflx[ngrd-1] -= trn->thermalConductivity()*(T1 - T[I[ngrd-1]])/(0.5*dx[ngrd-1]);
+        qflx[ngrd] -= trn->thermalConductivity()*(T1 - T[I[ngrd-1]])/(0.5*dx[ngrd-1]);
     }
     else {
         cerr << "\n\nERROR: y_bchi_type unknown\n" << endl;
+        exit(0);
+    }
+    if(T_bchi_type=='n')
+        qflx[ngrd] += 0.0;
+    else if(T_bchi_type=='d')
+        qflx[ngrd] -= trn->thermalConductivity()*(T1 - T[I[ngrd-1]])/(0.5*dx[ngrd-1]);
+    else {
+        cerr << "\n\nERROR: T_bchi_type unknown\n" << endl;
         exit(0);
     }
 
@@ -515,10 +526,13 @@ void data_combustion::interpolateBackToUniformGrid(const vector<double> &xu) {
 
     vector<double> xnu(ngrd);                 // nonuniform grid
     xnu[0] = dx[0]*0.5;
-    for(size_t i=1; i<ngrd; i++)
+    double Ld = dx[0];
+    for(size_t i=1; i<ngrd; i++) {
         xnu[i] = xnu[i-1] + 0.5*(dx[i-1]+dx[i]);
+        Ld += dx[i];
+    }
 
-    double Ld = xnu[ngrd-1] + 0.5*dx[ngrd-1]; // expanded or contracted domain
+    cout << endl << dxu*ngrd << " " << Ld << " ";
     double xshift = 0.5*(dxu*ngrd - Ld);      // shift to match the domain centers
     for(size_t i=0; i<ngrd; i++)              // apply the shift
         xnu[i] -= xshift;
