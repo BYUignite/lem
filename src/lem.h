@@ -18,7 +18,7 @@ class LEM {
         size_t                                 ngrd;        ///< number of grid cells
         double                                 Ldomain;     ///< domain length
         double                                 dx;          ///< dx = Ldomain / ngrd
-        std::shared_ptr<data>                  ldata;       ///< lem data object (parent with child)
+        std::vector<std::shared_ptr<data>>     ldata;       ///< vector of shared pointers to lem data object
 
         std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
         std::mt19937                           MT;          ///< Mersenne Twister random number generator
@@ -37,14 +37,13 @@ class LEM {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     private:
-        void tripletMap(const size_t istart, const size_t ntm);
         std::tuple<size_t, size_t> sampleEddyLocationSize();
+        void   tripletMap(const size_t istart, const size_t ntm);
         double sampleEddyTime();
-        void advanceTransportEquations(const double dtAdvance, const double dtWrite);
+        void   advanceTransportEquations(const double dtAdvance, const double dtWrite);
 
     public:
         void solve(const double tRun, const double dtWrite);
-
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     

@@ -15,7 +15,8 @@ data_scalar::data_scalar(const size_t _ngrd, const double _dx) :
     mixf(vector<double>(ngrd,0.0)),
     dmixfdt_Trn(vector<double>(ngrd,0.0)) {
 
-    nvars = 1;
+    nvars++;
+    name = "mixf";
     vars.resize(nvars);
     rates_Trn.resize(nvars);
     vars[0] = &mixf;
@@ -28,7 +29,7 @@ data_scalar::data_scalar(const size_t _ngrd, const double _dx) :
 
     YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
 
-    D = inputFile["case_data"]["D"].as<double>();  // diffusivity (m2/s)
+    D         = inputFile["case_data"]["D"        ].as<double>();  // diffusivity (m2/s)
     mixf_bclo = inputFile["case_data"]["mixf_bclo"].as<double>();  // left boundary condition
     mixf_bchi = inputFile["case_data"]["mixf_bchi"].as<double>();  // right boundary condition
     bclo_type = inputFile["case_data"]["bclo_type"].as<char>();    // left boundary condition type (d or n)

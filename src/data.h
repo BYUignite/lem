@@ -13,13 +13,15 @@ class data {
     //////////////////// DATA MEMBERS //////////////////////
 
     public: 
-        size_t                            ngrd;      ///< number of grid points on domain
-        double                            dx;        ///< cell size (m)
-        std::vector<size_t>               I;         ///< index array
+        inline static size_t                            ngrd = 0;    ///< number of grid points on domain
+        inline static double                            dx = 0.0;    ///< cell size (m)
+        inline static std::vector<size_t>               I{};         ///< index array
 
-        size_t                            nvars;     ///< number of transported variables
-        std::vector<std::vector<double>*> vars;      ///< vector of pointers to transported variable data
-        std::vector<std::vector<double>*> rates_Trn; ///< vector of pointers to transported variable rates
+        inline static size_t                            nvars = 0;   ///< number of transported variables
+        inline static std::vector<std::vector<double>*> vars{};      ///< vector of pointers to transported variable data
+        inline static std::vector<std::vector<double>*> rates_Trn{}; ///< vector of pointers to transported variable rates
+
+        std::string name;                                            ///< data name
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
@@ -34,10 +36,10 @@ class data {
     
     public: 
         data(){}
-        data(const size_t _ngrd, const double _dx) : 
-            ngrd(_ngrd), 
-            dx(_dx), 
-            I(std::vector<size_t>(ngrd)) {
+        data(const size_t _ngrd, const double _dx) {
+            ngrd = _ngrd;
+            dx = _dx;
+            I.resize(ngrd);
 
             for(size_t i=0; i<ngrd; i++)
                 I[i] = i;

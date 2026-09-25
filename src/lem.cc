@@ -49,7 +49,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //----------- set ldata
 
-    ldata = make_shared<data_scalar>(ngrd, dx);
+    ldata.push_back(make_shared<data_scalar>(ngrd, dx));
 
     //----------- set random generator
 
@@ -94,13 +94,13 @@ void LEM::tripletMap(const size_t istart, const size_t nEddy) {
     vector<size_t> bkp(nEddy);
 
     for(size_t i=0;  i<nEddy; i+=3, j++)
-        bkp[j] = ldata->I[i+istart];
+        bkp[j] = ldata[0]->I[i+istart];
     for(int i=nEddy-2; i>0;   i-=3, j++)       // int not size_t!
-        bkp[j] = ldata->I[i+istart];
+        bkp[j] = ldata[0]->I[i+istart];
     for(size_t i=2;  i<nEddy; i+=3, j++)
-        bkp[j] = ldata->I[i+istart];
+        bkp[j] = ldata[0]->I[i+istart];
 
-    copy(bkp.begin(), bkp.end(), ldata->I.begin()+istart);
+    copy(bkp.begin(), bkp.end(), ldata[0]->I.begin()+istart);
 
 }
 
@@ -158,7 +158,7 @@ double LEM::sampleEddyTime() {
 
 void LEM::solve(const double tRun, const double dtWrite) {
 
-    ldata->writeDataFile(dataDir, time);
+    ldata[0]->writeDataFile(dataDir, time);
 
     static unsigned long neddies = 0;
 
@@ -185,7 +185,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
 void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrite) {
 
-    double dtStepNominal = ldata->get_dtmin() * dtFactor; 
+    double dtStepNominal = ldata[0]->get_dtmin() * dtFactor; 
     double dtStep;
 
     static double tNextWrite = dtWrite;
@@ -201,16 +201,16 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        ldata->setRatesTrn();
+        ldata[0]->setRatesTrn();
 
-        for(size_t k=0; k<ldata->nvars; k++)
-            for(size_t i=0; i<ldata->ngrd; i++)  // simple explicit Euler
-                ldata->vars[k]->at(ldata->I[i]) += dtStep * ldata->rates_Trn[k]->at(i); // or: (*ldata->vars[k])[ldata->I[i]] += dtAdvance * (*ldata->rates_Trn[k])[i];
+        for(size_t k=0; k<ldata[0]->nvars; k++)
+            for(size_t i=0; i<ldata[0]->ngrd; i++)  // simple explicit Euler
+                ldata[0]->vars[k]->at(ldata[0]->I[i]) += dtStep * ldata[0]->rates_Trn[k]->at(i);
 
         time += dtStep;
 
         if(doWrite) {
-            ldata->writeDataFile(dataDir, time);
+            ldata[0]->writeDataFile(dataDir, time);
             doWrite = false;
         }
     }
