@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include "BC.h"
+#include "Grid.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -27,7 +28,7 @@ class Variable {
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    virtual double get_dtmin() { return 0; }           ///< minimum transport-based timestep size (explicit euler stability)
+    virtual double get_dtmin(const Grid &grd) { return 0.0; }           ///< minimum transport-based timestep size (explicit euler stability)
     virtual void setRateTrn() {};
 
 };

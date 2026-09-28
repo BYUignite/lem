@@ -56,8 +56,8 @@ class LEM {
     private:
 
     std::tuple<size_t, size_t> sampleEddyLocationSize();
+    double                     sampleEddyTime();
     void                       tripletMap(const size_t istart, const size_t ntm, std::vector<size_t> &I);
-    double                     sampleEddyTime() {}
     void                       advanceTransportEquations(const double dtAdvance, const double dtWrite);
 
 };

@@ -1,3 +1,4 @@
+#include <iostream>
 #include "Variable_scalar.h"
 #include "Variable.h"
 
@@ -12,14 +13,14 @@ using namespace std;
 
 vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 
-    vector<double> flux_mixf(grd.ngrd);
+    vector<double> flux(grd.ngrd);
     
     //----------- left (lo) boundary flux
 
     if(bc.loType == 'd')
-        flux_mixf[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx);
+        flux[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx);
     else if(bc.loType == 'n')
-        flux_mixf[0] = bc.lo;
+        flux[0] = bc.lo;
     else {
         cerr << "\n\nERROR: loType unknown\n" << endl;
         exit(0);
@@ -28,14 +29,14 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
     //----------- interior fluxes
 
     for(size_t i=1; i<grd.ngrd; i++)
-        flux_mixf[i] = -D*(mixf[grd.I[i]]-mixf[grd.I[i-1]])/grd.dx;
+        flux[i] = -D*(data[grd.I[i]]-data[grd.I[i-1]])/grd.dx;
 
     //----------- right (hi) boundary flux
 
-    if(bc_hiType == 'd')
-        flux_mixf[ngrd] = -D*(bc.hi - mixf[grd.I[grd.ngrd-1]])/(0.5*grd.dx);
+    if(bc.hiType == 'd')
+        flux[grd.ngrd] = -D*(bc.hi - data[grd.I[grd.ngrd-1]])/(0.5*grd.dx);
     else if(bc.hiType == 'n')
-        flux_mixf[grd.ngrd] = bc.hi;
+        flux[grd.ngrd] = bc.hi;
     else {
         cerr << "\n\nERROR: hiType unknown\n" << endl;
         exit(0);
@@ -43,7 +44,7 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 
     //-----------
 
-    return flux_mixf;
+    return flux;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -56,7 +57,7 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 
 void Variable_scalar::setRateTrn(const Grid &grd) {
 
-    vector<double> flux_mixf = getFluxes();
+    vector<double> flux_mixf = getFluxes(grd);
     for(size_t i=0; i<grd.ngrd; i++)
         rateTrn[i] = -(flux_mixf[i+1] - flux_mixf[i])/grd.dx;
 }

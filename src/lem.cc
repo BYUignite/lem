@@ -1,11 +1,15 @@
 
-#include <iostream>
 #include <cmath>
 #include <algorithm>
 #include <memory>
+#include <iostream>
+#include <iomanip>
+#include <fstream>
+#include <sstream>
 
 #include "lem.h"
-#include "data_scalar.h"
+#include "Grid.h"
+#include "Variable_scalar.h"
 #include "yaml-cpp/yaml.h"
 
 using namespace std;
@@ -24,7 +28,6 @@ using namespace std;
 LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
          const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) {
 
-    Ldomain  = _Ldomain;
     Li       = _Li;
     time     = 0.0;
     dtFactor = _dtFactor;
@@ -38,14 +41,14 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //----------- set grd
 
-    size_t ngrd = ceil(Ldomain / (eta/6));
+    size_t ngrd = ceil(_Ldomain / (eta/6));
     if(ngrd < 6) {
         cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
         exit(0);
     }
-    double dx = Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
+    double dx = _Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
 
-    grd = Grid(ngrd, Ldomain, dx);
+    grd = Grid(ngrd, _Ldomain, dx);
 
     //----------- set random generator
 
@@ -60,14 +63,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
                (_C_lambda*Li*Li*Li) * 
                (pow(Li/eta, 5.0/3.0)-1.0) / 
                (1.0-pow(eta/Li,4.0/3.0)) *
-               Ldomain;
-
-    //----------- set grid
-
-    xgrid.resize(ngrd);
-    xgrid[0] = 0.5*dx;
-    for(size_t i=1; i<ngrd; i++)
-        xgrid[i] = xgrid[i-1] + dx;
+               grd.Ldomain;
 
     //----------- set pvars
 
@@ -197,7 +193,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
 void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrite) {
 
-    double dtStepNominal = pvars[0]->get_dtmin() * dtFactor; 
+    double dtStepNominal = pvars[0]->get_dtmin(grd) * dtFactor; 
     double dtStep;
 
     static double tNextWrite = dtWrite;
@@ -213,7 +209,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        pvars[0]->setRatesTrn();
+        pvars[0]->setRateTrn();
 
         for(size_t k=0; k<pvars.size(); k++)
             for(size_t i=0; i<grd.ngrd; i++)  // simple explicit Euler
@@ -235,7 +231,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
 /// @param prefix: file name prefix string (defaults to "data")
 ////////////////////////////////////////////////////////////////////////////////
 
-void data_scalar::writeDataFile(const std::string dataDir, const double time, const string prefix) {
+void LEM::writeDataFile(const std::string dataDir, const double time, const string prefix) {
 
     static size_t nfiles = 0;
     stringstream ss; ss << setfill('0') << setw(4) << nfiles++;
@@ -261,16 +257,16 @@ void data_scalar::writeDataFile(const std::string dataDir, const double time, co
     if(pvars[0]->bc.loType == 'd')
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.lo;
     else if(pvars[0]->bc.loType == 'n')
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd->I[0]] - pvars[0]->bc.lo*grd.dx*0.5;
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[0]] - pvars[0]->bc.lo*grd.dx*0.5;
 
     for(size_t i=0; i<grd.ngrd; i++)
-        ofile << endl << setw(19) << grd.xpos << setw(19) << pvars[0]->data[grd.I[i]];
+        ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->data[grd.I[i]];
 
     x = grd.Ldomain;
     if(pvars[0]->bc.hiType == 'd')
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.hi;
     else if(pvars[0]->bc.hiType == 'n')
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd->I[grd->ngrd-1]] + pvars[0]->bc.hi*grd.dx*0.5;
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[grd.ngrd-1]] + pvars[0]->bc.hi*grd.dx*0.5;
 
     //-----------------
 
