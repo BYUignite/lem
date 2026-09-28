@@ -36,7 +36,7 @@ class LEM {
 
     //-------------
 
-    std::shared_ptr<Variable> mixf;
+    std::shared_ptr<Variable> scalar;
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
@@ -49,11 +49,15 @@ class LEM {
 
     void solve(const double tRun, const double dtWrite);
 
+    virtual void writeDataFile(const std::string dataDir, 
+                               const double time, 
+                               const std::string prefix="data");
+
     private:
 
     std::tuple<size_t, size_t> sampleEddyLocationSize();
-    void                       tripletMap(const size_t istart, const size_t ntm);
-    double                     sampleEddyTime();
+    void                       tripletMap(const size_t istart, const size_t ntm, std::vector<size_t> &I);
+    double                     sampleEddyTime() {}
     void                       advanceTransportEquations(const double dtAdvance, const double dtWrite);
 
 };

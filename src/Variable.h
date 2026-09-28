@@ -15,19 +15,19 @@ class Variable {
     std::string         name;
     std::vector<double> data;
     BC                  bc;
+    std::vector<double> rateTrn;
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     Variable(){}
 
-    Variable(const std::string _name, const size_t _ngrd, const BC _bc) :
+    Variable(const std::string _name, const size_t _ngrd) :
         name(_name),
-        bc(_bc),
         data(std::vector<double>(_ngrd, 0.0)) {}
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    virtual void setRatesTrn() {};
     virtual double get_dtmin() { return 0; }           ///< minimum transport-based timestep size (explicit euler stability)
+    virtual void setRateTrn() {};
 
 };
