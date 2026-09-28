@@ -34,6 +34,8 @@ class LEM {
 
     std::string                            dataDir;     ///< output directory
 
+    bool                                   isPeriodic;  ///< true if problem is periodic
+
     //-------------
 
     std::shared_ptr<Variable> scalar;

@@ -1,8 +1,31 @@
 #include <iostream>
 #include "Variable_scalar.h"
-#include "Variable.h"
+#include "BC.h"
 
 using namespace std;
+
+////////////////////////////////////////////////////////////////////////////////
+// Constructor
+// @param _name scalar name
+// @param _ngrd size of data array
+
+Variable_scalar::Variable_scalar(const std::string _name, const size_t _ngrd) :
+    Variable(_name, _ngrd) {
+
+    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
+    D = inputFile["case_data"]["scalar"]["D"].as<double>();
+    char loType = inputFile["case_data"]["scalar"]["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
+    char hiType = inputFile["case_data"]["scalar"]["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
+    bc.loType = loType=='d' ? BCT::D : (loType=='n' ? BCT::N : BCT::P);
+    bc.hiType = hiType=='d' ? BCT::D : (hiType=='n' ? BCT::N : BCT::P);
+
+    if(bc.loType != BCT::P) {
+        bc.lo = inputFile["case_data"]["scalar"]["BC"]["lo"].as<double>();     // left boundary condition
+        bc.hi = inputFile["case_data"]["scalar"]["BC"]["hi"].as<double>();     // right boundary condition
+    }
+    for(size_t i=0; i<data.size(); i++)
+        data[i] = i < data.size()/2 ? 0.0 : 1.0;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
@@ -13,13 +36,15 @@ using namespace std;
 
 vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 
-    vector<double> flux(grd.ngrd);
+    vector<double> flux(grd.ngrd+1);
     
     //----------- left (lo) boundary flux
 
-    if(bc.loType == 'd')
+    if(bc.loType == BCT::D)
         flux[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx);
-    else if(bc.loType == 'n')
+    else if(bc.loType == BCT::P)
+        flux[0] = -D*(data[grd.I[0]] - data[grd.I.back()])/grd.dx;
+    else if(bc.loType == BCT::N)
         flux[0] = bc.lo;
     else {
         cerr << "\n\nERROR: loType unknown\n" << endl;
@@ -33,9 +58,11 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 
     //----------- right (hi) boundary flux
 
-    if(bc.hiType == 'd')
+    if(bc.hiType == BCT::D)
         flux[grd.ngrd] = -D*(bc.hi - data[grd.I[grd.ngrd-1]])/(0.5*grd.dx);
-    else if(bc.hiType == 'n')
+    else if(bc.hiType == BCT::P)
+        flux[grd.ngrd] = flux[0];
+    else if(bc.hiType == BCT::N)
         flux[grd.ngrd] = bc.hi;
     else {
         cerr << "\n\nERROR: hiType unknown\n" << endl;

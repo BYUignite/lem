@@ -9,6 +9,7 @@
 
 #include "lem.h"
 #include "Grid.h"
+#include "BC.h"
 #include "Variable_scalar.h"
 #include "yaml-cpp/yaml.h"
 
@@ -69,6 +70,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     pvars.push_back(make_shared<Variable_scalar>( "scalar", grd.ngrd));
     scalar = pvars[0];
+    isPeriodic = pvars[0]->bc.loType == BCT::P;
 
 
 }
@@ -97,19 +99,30 @@ void LEM::tripletMap(const size_t istart, const size_t nEddy, vector<size_t> &I)
         cout << endl << "Error: LEM::tripletMap nEddy must be a multiple of 3" << endl;
         exit(0);
     }
-
     size_t j=0;
     vector<size_t> bkp(nEddy);
 
-    for(size_t i=0;  i<nEddy; i+=3, j++)
-        bkp[j] = I[i+istart];
-    for(int i=nEddy-2; i>0;   i-=3, j++)       // int not size_t!
-        bkp[j] = I[i+istart];
-    for(size_t i=2;  i<nEddy; i+=3, j++)
-        bkp[j] = I[i+istart];
+    if(isPeriodic && istart + nEddy > grd.ngrd) {    // use modulo ngrd to wrap around periodic eddies if needed
+        for(size_t i=0;    i<nEddy; i+=3, j++)
+            bkp[j] = I[(i+istart)%grd.ngrd];
+        for(int i=nEddy-2; i>0;     i-=3, j++)       // int not size_t!
+            bkp[j] = I[(i+istart)%grd.ngrd];
+        for(size_t i=2;    i<nEddy; i+=3, j++)
+            bkp[j] = I[(i+istart)%grd.ngrd];
 
-    copy(bkp.begin(), bkp.end(), I.begin()+istart);
+        for(size_t i=0; i<nEddy; i++)
+            I[(i+istart)%grd.ngrd] = bkp[i];
+    }
+    else {                                           // no wrapping needed
+        for(size_t i=0;    i<nEddy; i+=3, j++)
+            bkp[j] = I[i+istart];
+        for(int i=nEddy-2; i>0;     i-=3, j++)       // int not size_t!
+            bkp[j] = I[i+istart];
+        for(size_t i=2;    i<nEddy; i+=3, j++)
+            bkp[j] = I[i+istart];
 
+        copy(bkp.begin(), bkp.end(), I.begin()+istart);
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -145,9 +158,8 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 
     //------------- eddy position
 
-    uniform_int_distribution<> randi(0, grd.ngrd-nEddy);
+    uniform_int_distribution<> randi(0, grd.ngrd - (isPeriodic ? 1 : nEddy));
     size_t eddyLeftCell = randi(MT);
-
     return {eddyLeftCell, nEddy};
 }
 
@@ -254,22 +266,21 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     ofile << setprecision(10);
 
     double x = 0.0;
-    if(pvars[0]->bc.loType == 'd')
+    if(pvars[0]->bc.loType == BCT::D)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.lo;
-    else if(pvars[0]->bc.loType == 'n')
+    else if(pvars[0]->bc.loType == BCT::N)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[0]] - pvars[0]->bc.lo*grd.dx*0.5;
 
     for(size_t i=0; i<grd.ngrd; i++)
         ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->data[grd.I[i]];
 
     x = grd.Ldomain;
-    if(pvars[0]->bc.hiType == 'd')
+    if(pvars[0]->bc.hiType == BCT::D)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.hi;
-    else if(pvars[0]->bc.hiType == 'n')
+    else if(pvars[0]->bc.hiType == BCT::N)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[grd.ngrd-1]] + pvars[0]->bc.hi*grd.dx*0.5;
 
     //-----------------
 
     ofile.close();
 }
-
