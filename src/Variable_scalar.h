@@ -24,7 +24,7 @@ class Variable_scalar : public Variable {
         Variable(_name, _ngrd) {
 
         YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
-        D = inputFile["case_data"]["D"].as<double>();
+        D = inputFile["case_data"]["scalar"]["D"].as<double>();
         bc.lo     = inputFile["case_data"]["scalar"]["BC"]["lo"].as<double>();   // left boundary condition
         bc.hi     = inputFile["case_data"]["scalar"]["BC"]["hi"].as<double>();   // right boundary condition
         bc.loType = inputFile["case_data"]["scalar"]["BC"]["loType"].as<char>(); // left boundary condition type (d or n)

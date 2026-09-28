@@ -9,8 +9,10 @@ dtFactor:  0.5        # multiply the stable timestep size by this factor (dt = d
 dtWrite:   0.001      # time between output file
 
 case_data:              # case specific parameters (see data_*.cc)
-  D:         2.1E-5     # scalar diffusivity
-  mixf_bclo: 0.0        # left boundary condition
-  mixf_bchi: 1.0        # right boundary condition
-  bclo_type: d          # d for Dirichlet, n for Neumann
-  bchi_type: d          # d for Dirichlet, n for Neumann
+  scalar:
+    D:         2.1E-5   # scalar diffusivity
+    BC:
+      lo: 0.0           # left boundary condition
+      hi: 1.0           # right boundary condition
+      loType: d         # d for Dirichlet, n for Neumann
+      hiType: d         # d for Dirichlet, n for Neumann

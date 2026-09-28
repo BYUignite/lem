@@ -24,11 +24,12 @@ class Variable {
 
     Variable(const std::string _name, const size_t _ngrd) :
         name(_name),
-        data(std::vector<double>(_ngrd, 0.0)) {}
+        data(std::vector<double>(_ngrd, 0.0)),
+        rateTrn(std::vector<double>(_ngrd, 0.0)) {}
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     virtual double get_dtmin(const Grid &grd) { return 0.0; }           ///< minimum transport-based timestep size (explicit euler stability)
-    virtual void setRateTrn() {};
+    virtual void setRateTrn(const Grid &grd) {};
 
 };

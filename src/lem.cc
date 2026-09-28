@@ -67,7 +67,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //----------- set pvars
 
-    pvars.push_back(make_shared<Variable>( "scalar", grd.ngrd));
+    pvars.push_back(make_shared<Variable_scalar>( "scalar", grd.ngrd));
     scalar = pvars[0];
 
 
@@ -166,7 +166,7 @@ double LEM::sampleEddyTime() {
 
 void LEM::solve(const double tRun, const double dtWrite) {
 
-    //todo ldata[0]->writeDataFile(dataDir, time);
+    writeDataFile(dataDir, time);
 
     static unsigned long neddies = 0;
 
@@ -209,7 +209,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        pvars[0]->setRateTrn();
+        pvars[0]->setRateTrn(grd);
 
         for(size_t k=0; k<pvars.size(); k++)
             for(size_t i=0; i<grd.ngrd; i++)  // simple explicit Euler

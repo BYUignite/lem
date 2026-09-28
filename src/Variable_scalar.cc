@@ -57,8 +57,8 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 
 void Variable_scalar::setRateTrn(const Grid &grd) {
 
-    vector<double> flux_mixf = getFluxes(grd);
+    vector<double> flux = getFluxes(grd);
     for(size_t i=0; i<grd.ngrd; i++)
-        rateTrn[i] = -(flux_mixf[i+1] - flux_mixf[i])/grd.dx;
+        rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx;
 }
 
