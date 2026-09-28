@@ -6,7 +6,10 @@
 #include <random>
 #include <string>
 
-#include "data.h"
+#include "Variable.h"
+#include "BC.h"
+#include "Grid.h"
+
 ////////////////////////////////////////////////////////////////////////////////
 
 class LEM {
@@ -15,41 +18,46 @@ class LEM {
     //////////////////// DATA MEMBERS //////////////////////
 
     public: 
-        size_t                                 ngrd;        ///< number of grid cells
-        double                                 Ldomain;     ///< domain length
-        double                                 dx;          ///< dx = Ldomain / ngrd
-        std::vector<std::shared_ptr<data>>     ldata;       ///< vector of shared pointers to lem data object
 
-        std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
-        std::mt19937                           MT;          ///< Mersenne Twister random number generator
+    std::vector<std::shared_ptr<Variable>> pvars;       ///< vector of shared pointers to variables
+    Grid                                   grd;         ///< grid object
 
-        double                                 eta;         ///< smallest eddy
-        double                                 Li;          ///< largest eddy
-        double                                 eddyRate;    ///< lambda * Ldomain
+    std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
+    std::mt19937                           MT;          ///< Mersenne Twister random number generator
 
-        double                                 time;        ///< current simulation time
-        double                                 dtFactor;    ///< diffusive timestep size factor
+    double                                 eta;         ///< smallest eddy
+    double                                 Li;          ///< largest eddy
+    double                                 eddyRate;    ///< lambda * Ldomain
 
-        std::vector<double>                    xgrid;       ///< grid center locations
+    double                                 time;        ///< current simulation time
+    double                                 dtFactor;    ///< diffusive timestep size factor
 
-        std::string                            dataDir;     ///< output directory
+    std::string                            dataDir;     ///< output directory
 
-    //////////////////// MEMBER FUNCTIONS /////////////////
+    //-------------
 
-    private:
-        std::tuple<size_t, size_t> sampleEddyLocationSize();
-        void   tripletMap(const size_t istart, const size_t ntm);
-        double sampleEddyTime();
-        void   advanceTransportEquations(const double dtAdvance, const double dtWrite);
-
-    public:
-        void solve(const double tRun, const double dtWrite);
+    std::shared_ptr<Variable> scalar;
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
-    public: 
-        LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
-            const double _N_eta, const double _C_lambda, const double _dtfactor, const std::string _dataDir);
+    LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
+        const double _N_eta, const double _C_lambda, const double _dtfactor, const std::string _dataDir);
 
-        ~LEM(){}
+    ~LEM(){}
+
+    //////////////////// MEMBER FUNCTIONS /////////////////
+
+    void solve(const double tRun, const double dtWrite);
+
+    virtual void writeDataFile(const std::string dataDir, 
+                               const double time, 
+                               const std::string prefix="data");
+
+    private:
+
+    std::tuple<size_t, size_t> sampleEddyLocationSize();
+    double                     sampleEddyTime();
+    void                       tripletMap(const size_t istart, const size_t ntm, std::vector<size_t> &I);
+    void                       advanceTransportEquations(const double dtAdvance, const double dtWrite);
+
 };

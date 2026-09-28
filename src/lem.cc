@@ -1,9 +1,16 @@
 
-#include <iostream>
 #include <cmath>
 #include <algorithm>
+#include <memory>
+#include <iostream>
+#include <iomanip>
+#include <fstream>
+#include <sstream>
+
 #include "lem.h"
-#include "data_scalar.h"
+#include "Grid.h"
+#include "Variable_scalar.h"
+#include "yaml-cpp/yaml.h"
 
 using namespace std;
 
@@ -19,13 +26,12 @@ using namespace std;
 // @param _dataDir    directory for output files
 
 LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
-         const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) : 
-    Ldomain(_Ldomain),
-    Li(_Li),
-    dtFactor(_dtFactor),
-    dataDir(_dataDir),
-    time(0.0),
-    rand01(uniform_real_distribution<double>(0.0, 1.0)) {
+         const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) {
+
+    Li       = _Li;
+    time     = 0.0;
+    dtFactor = _dtFactor;
+    dataDir  = _dataDir;
 
     //-----------
 
@@ -33,29 +39,23 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     double Re = up*Li/_nu;
     eta = _N_eta * Li / pow(Re, 3.0/4.0);
 
-    ngrd = ceil(Ldomain / (eta/6));
+    //----------- set grd
+
+    size_t ngrd = ceil(_Ldomain / (eta/6));
     if(ngrd < 6) {
         cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
         exit(0);
     }
-    dx = Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
+    double dx = _Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
 
-    //----------- set grid
-
-    xgrid.resize(ngrd);
-    xgrid[0] = 0.5*dx;
-    for(size_t i=1; i<ngrd; i++)
-        xgrid[i] = xgrid[i-1] + dx;
-
-    //----------- set ldata
-
-    ldata.push_back(make_shared<data_scalar>(ngrd, dx));
+    grd = Grid(ngrd, _Ldomain, dx);
 
     //----------- set random generator
 
     int seed = -33;
     random_device rd;
     MT = seed<0 ? mt19937(rd()) : mt19937(seed);
+    rand01   = uniform_real_distribution<double>(0.0, 1.0);
 
     //----------- set eddyRate
 
@@ -63,13 +63,21 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
                (_C_lambda*Li*Li*Li) * 
                (pow(Li/eta, 5.0/3.0)-1.0) / 
                (1.0-pow(eta/Li,4.0/3.0)) *
-               Ldomain;
+               grd.Ldomain;
+
+    //----------- set pvars
+
+    pvars.push_back(make_shared<Variable_scalar>( "scalar", grd.ngrd));
+    scalar = pvars[0];
+
+
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Triplet map the vector of cells
 // @param istart is the starting cell index of the eddy
 // @param ntm is the number of cells in the eddy (should be a multiple of three)
+// @param I is the index array that is mapped
 //
 // 0   1 | 2  3 | 4   5    initial cells
 // 0   3 | 1  4 | 2   5    rearranged, but center is not reversed yet
@@ -83,7 +91,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 // 0   3   6   9 | 1   4   7   10 | 2  5   8  11
 // 0   3   6   9 | 10  7   4    1 | 2  5   8  11
 
-void LEM::tripletMap(const size_t istart, const size_t nEddy) {
+void LEM::tripletMap(const size_t istart, const size_t nEddy, vector<size_t> &I) {
 
     if(nEddy %3 != 0) {
         cout << endl << "Error: LEM::tripletMap nEddy must be a multiple of 3" << endl;
@@ -94,13 +102,13 @@ void LEM::tripletMap(const size_t istart, const size_t nEddy) {
     vector<size_t> bkp(nEddy);
 
     for(size_t i=0;  i<nEddy; i+=3, j++)
-        bkp[j] = ldata[0]->I[i+istart];
+        bkp[j] = I[i+istart];
     for(int i=nEddy-2; i>0;   i-=3, j++)       // int not size_t!
-        bkp[j] = ldata[0]->I[i+istart];
+        bkp[j] = I[i+istart];
     for(size_t i=2;  i<nEddy; i+=3, j++)
-        bkp[j] = ldata[0]->I[i+istart];
+        bkp[j] = I[i+istart];
 
-    copy(bkp.begin(), bkp.end(), ldata[0]->I.begin()+istart);
+    copy(bkp.begin(), bkp.end(), I.begin()+istart);
 
 }
 
@@ -125,19 +133,19 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 
         //-------- convert l to number of cells as multiple of 3
 
-        nEddy = round(l/dx);
+        nEddy = round(l/grd.dx);
         size_t slop = nEddy % 3;
         if(slop == 1)                   // round down
             nEddy--;
         else if (slop == 2)             // round up
             nEddy++;
-        if(nEddy > ngrd)
+        if(nEddy > grd.ngrd)
             nEddy-=3;
     }
 
     //------------- eddy position
 
-    uniform_int_distribution<> randi(0, ngrd-nEddy);
+    uniform_int_distribution<> randi(0, grd.ngrd-nEddy);
     size_t eddyLeftCell = randi(MT);
 
     return {eddyLeftCell, nEddy};
@@ -158,7 +166,7 @@ double LEM::sampleEddyTime() {
 
 void LEM::solve(const double tRun, const double dtWrite) {
 
-    ldata[0]->writeDataFile(dataDir, time);
+    writeDataFile(dataDir, time);
 
     static unsigned long neddies = 0;
 
@@ -168,7 +176,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
         advanceTransportEquations(tnextEE, dtWrite);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
-        tripletMap(iStartEddy, nEddy);
+        tripletMap(iStartEddy, nEddy, grd.I);
         neddies++;
 
         tnextEE = sampleEddyTime();
@@ -185,7 +193,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
 void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrite) {
 
-    double dtStepNominal = ldata[0]->get_dtmin() * dtFactor; 
+    double dtStepNominal = pvars[0]->get_dtmin(grd) * dtFactor; 
     double dtStep;
 
     static double tNextWrite = dtWrite;
@@ -201,17 +209,67 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        ldata[0]->setRatesTrn();
+        pvars[0]->setRateTrn(grd);
 
-        for(size_t k=0; k<ldata[0]->nvars; k++)
-            for(size_t i=0; i<ldata[0]->ngrd; i++)  // simple explicit Euler
-                ldata[0]->vars[k]->at(ldata[0]->I[i]) += dtStep * ldata[0]->rates_Trn[k]->at(i);
+        for(size_t k=0; k<pvars.size(); k++)
+            for(size_t i=0; i<grd.ngrd; i++)  // simple explicit Euler
+                pvars[k]->data[grd.I[i]] += dtStep * pvars[k]->rateTrn[i];
 
         time += dtStep;
 
         if(doWrite) {
-            ldata[0]->writeDataFile(dataDir, time);
+            writeDataFile(dataDir, time);
             doWrite = false;
         }
     }
 }
+
+////////////////////////////////////////////////////////////////////////////////
+/// Write data file
+/// @param dataDir: path to data directory
+/// @param time: time of file (s)
+/// @param prefix: file name prefix string (defaults to "data")
+////////////////////////////////////////////////////////////////////////////////
+
+void LEM::writeDataFile(const std::string dataDir, const double time, const string prefix) {
+
+    static size_t nfiles = 0;
+    stringstream ss; ss << setfill('0') << setw(4) << nfiles++;
+    string fname = dataDir + prefix + "_" + ss.str() + ".dat";
+
+    ofstream ofile(fname.c_str());
+    if(!ofile) {
+        cerr << "\n\nERROR OPENING FILE " << fname << endl << endl;
+        exit(0);
+    }
+    //-----------------
+
+    ofile << "# time (s)  = " << time << endl;
+    ofile << "#";
+    int j=1;
+    ofile << setw(15) << "00" << j++ << "_x";
+    ofile << setw(13) << "00" << j++ << pvars[0]->name;
+
+    ofile << scientific;
+    ofile << setprecision(10);
+
+    double x = 0.0;
+    if(pvars[0]->bc.loType == 'd')
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.lo;
+    else if(pvars[0]->bc.loType == 'n')
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[0]] - pvars[0]->bc.lo*grd.dx*0.5;
+
+    for(size_t i=0; i<grd.ngrd; i++)
+        ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->data[grd.I[i]];
+
+    x = grd.Ldomain;
+    if(pvars[0]->bc.hiType == 'd')
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.hi;
+    else if(pvars[0]->bc.hiType == 'n')
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[grd.ngrd-1]] + pvars[0]->bc.hi*grd.dx*0.5;
+
+    //-----------------
+
+    ofile.close();
+}
+
