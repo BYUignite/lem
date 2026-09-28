@@ -2,8 +2,11 @@
 #include <iostream>
 #include <cmath>
 #include <algorithm>
+#include <memory>
+
 #include "lem.h"
 #include "data_scalar.h"
+#include "yaml-cpp/yaml.h"
 
 using namespace std;
 
@@ -19,13 +22,13 @@ using namespace std;
 // @param _dataDir    directory for output files
 
 LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
-         const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) : 
-    Ldomain(_Ldomain),
-    Li(_Li),
-    dtFactor(_dtFactor),
-    dataDir(_dataDir),
-    time(0.0),
-    rand01(uniform_real_distribution<double>(0.0, 1.0)) {
+         const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) {
+
+    Ldomain  = _Ldomain;
+    Li       = _Li;
+    time     = 0.0;
+    dtFactor = _dtFactor;
+    dataDir  = _dataDir;
 
     //-----------
 
@@ -33,29 +36,23 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     double Re = up*Li/_nu;
     eta = _N_eta * Li / pow(Re, 3.0/4.0);
 
-    ngrd = ceil(Ldomain / (eta/6));
+    //----------- set grd
+
+    size_t ngrd = ceil(Ldomain / (eta/6));
     if(ngrd < 6) {
         cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
         exit(0);
     }
-    dx = Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
+    double dx = Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
 
-    //----------- set grid
-
-    xgrid.resize(ngrd);
-    xgrid[0] = 0.5*dx;
-    for(size_t i=1; i<ngrd; i++)
-        xgrid[i] = xgrid[i-1] + dx;
-
-    //----------- set ldata
-
-    ldata.push_back(make_shared<data_scalar>(ngrd, dx));
+    grd = Grid(ngrd, Ldomain, dx);
 
     //----------- set random generator
 
     int seed = -33;
     random_device rd;
     MT = seed<0 ? mt19937(rd()) : mt19937(seed);
+    rand01   = uniform_real_distribution<double>(0.0, 1.0);
 
     //----------- set eddyRate
 
@@ -64,6 +61,29 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
                (pow(Li/eta, 5.0/3.0)-1.0) / 
                (1.0-pow(eta/Li,4.0/3.0)) *
                Ldomain;
+
+    //----------- set grid
+
+    xgrid.resize(ngrd);
+    xgrid[0] = 0.5*dx;
+    for(size_t i=1; i<ngrd; i++)
+        xgrid[i] = xgrid[i-1] + dx;
+
+    //----------- set pvars
+
+    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
+    double D     = inputFile["case_data"]["D"        ].as<double>();  // diffusivity (m2/s)
+    double bchi  = inputFile["case_data"]["mixf_bclo"].as<double>();  // left boundary condition
+    double bclo  = inputFile["case_data"]["mixf_bchi"].as<double>();  // right boundary condition
+    char   bcloT = inputFile["case_data"]["bclo_type"].as<char>();    // left boundary condition type (d or n)
+    char   bchiT = inputFile["case_data"]["bchi_type"].as<char>();    // right boundary condition type (d or n)
+
+    pvars.push_back(make_shared<Variable>( "scalar", grd.ngrd, BC{bclo, bchi, bcloT, bchiT} ));
+    mixf = pvars[0];
+    for(size_t i=0; i<grd.ngrd; i++)
+        mixf[i] = i < grd.ngrd/2 ? 0.0 : 1.0;
+
+
 }
 
 ////////////////////////////////////////////////////////////////////////////////
