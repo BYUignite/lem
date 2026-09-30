@@ -224,8 +224,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         pvars[0]->setRateTrn(grd);
 
         for(size_t k=0; k<pvars.size(); k++)
-            for(size_t i=0; i<grd.ngrd; i++)  // simple explicit Euler
-                pvars[k]->data[grd.I[i]] += dtStep * pvars[k]->rateTrn[i];
+            pvars[k]->advance(grd, dtStep);
 
         time += dtStep;
 

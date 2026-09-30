@@ -25,6 +25,7 @@ class Variable_scalar : public Variable {
 
     virtual double get_dtmin(const Grid &grd) { return 0.5*grd.dx*grd.dx/D; }           ///< minimum transport-based timestep size (explicit euler stability)
     virtual void setRateTrn(const Grid &grd);
+    virtual void advance(const Grid &grd, double dt);
 
     private: 
         std::vector<double> getFluxes(const Grid &grd);

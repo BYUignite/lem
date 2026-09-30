@@ -89,3 +89,11 @@ void Variable_scalar::setRateTrn(const Grid &grd) {
         rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Advance one Explicit Euler step of size dt
+// @param dt timestep size
+
+void Variable_scalar::advance(const Grid &grd, double dt) {
+    for(size_t i=0; i<data.size(); i++)
+        data[grd.I[i]] += dt *  rateTrn[i];
+}
