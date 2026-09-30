@@ -10,14 +10,17 @@ using namespace std;
 // @param _ngrd size of data array
 
 Variable_scalar::Variable_scalar(const std::string _name, const size_t _ngrd) :
-    Variable(_name, _ngrd) {
+    Variable(_name) {
+
+    data = vector<double>(_ngrd, 0.0);
+    rateTrn = vector<double>(_ngrd, 0.0);
 
     YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
     D = inputFile["case_data"]["scalar"]["D"].as<double>();
     char loType = inputFile["case_data"]["scalar"]["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
     char hiType = inputFile["case_data"]["scalar"]["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
-    bc.loType = loType=='d' ? BCT::D : (loType=='n' ? BCT::N : BCT::P);
-    bc.hiType = hiType=='d' ? BCT::D : (hiType=='n' ? BCT::N : BCT::P);
+    bc.loType = loType=='D' ? BCT::D : (loType=='N' ? BCT::N : BCT::P);
+    bc.hiType = hiType=='D' ? BCT::D : (hiType=='N' ? BCT::N : BCT::P);
 
     if(bc.loType != BCT::P) {
         bc.lo = inputFile["case_data"]["scalar"]["BC"]["lo"].as<double>();     // left boundary condition

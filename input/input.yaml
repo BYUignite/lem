@@ -14,5 +14,5 @@ case_data:              # case specific parameters (see data_*.cc)
     BC:
       lo: 0.0           # left boundary condition
       hi: 1.0           # right boundary condition
-      loType: p         # d for Dirichlet, n for Neumann, p for Periodic
-      hiType: p         # d for Dirichlet, n for Neumann, p for Periodic
+      loType: D         # D for Dirichlet, N for Neumann, P for Periodic
+      hiType: D         # D for Dirichlet, N for Neumann, P for Periodic

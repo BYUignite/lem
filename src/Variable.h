@@ -13,19 +13,18 @@ class Variable {
 
     public: 
     
-    std::string         name;
-    std::vector<double> data;
-    BC                  bc;
-    std::vector<double> rateTrn;
+    std::string                      name;
+    std::vector<double>              data;            // data for scalar variables, like mixf, enthalpy
+    std::vector<std::vector<double>> datav;           // data for vector variables, like yi, soot moments
+    BC                               bc;
+    std::vector<double>              rateTrn;
+    std::vector<std::vector<double>> rateTrnv;
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
     Variable(){}
 
-    Variable(const std::string _name, const size_t _ngrd) :
-        name(_name),
-        data(std::vector<double>(_ngrd, 0.0)),
-        rateTrn(std::vector<double>(_ngrd, 0.0)) {}
+    Variable(const std::string _name) : name(_name) {}
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
