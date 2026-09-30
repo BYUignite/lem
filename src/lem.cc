@@ -268,16 +268,16 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     if(pvars[0]->bc.loType == BCT::D)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.lo;
     else if(pvars[0]->bc.loType == BCT::N)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[0]] - pvars[0]->bc.lo*grd.dx*0.5;
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[0]) - pvars[0]->bc.lo*grd.dx*0.5;
 
     for(size_t i=0; i<grd.ngrd; i++)
-        ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->data[grd.I[i]];
+        ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->getData(grd.I[i]);
 
     x = grd.Ldomain;
     if(pvars[0]->bc.hiType == BCT::D)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.hi;
     else if(pvars[0]->bc.hiType == BCT::N)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->data[grd.I[grd.ngrd-1]] + pvars[0]->bc.hi*grd.dx*0.5;
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[grd.ngrd-1]) + pvars[0]->bc.hi*grd.dx*0.5;
 
     //-----------------
 

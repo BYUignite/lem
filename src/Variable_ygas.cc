@@ -13,7 +13,9 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd, const size_
                              const vector<string> &_spNames) :
     Variable(_name), 
     nsp(_nvar),
-    spNames(_spNames) {
+    spNames(_spNames),
+    datav(vector<vector<double>>(_ngrd, vector<double>(_nvar, 0.0))) 
+    {
 
     datav = vector<vector<double>>(_ngrd, vector<double>(_nvar, 0.0));
     rateTrnv = vector<vector<double>>(_ngrd, vector<double>(_nvar, 0.0));
@@ -56,38 +58,38 @@ vector<double> Variable_ygas::getFluxes(const Grid &grd) {
 
     vector<double> flux(grd.ngrd+1);
     
-    //----------- left (lo) boundary flux
+    //todo: //----------- left (lo) boundary flux
 
-    if(bc.loType == BCT::D)
-        flux[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx);
-    else if(bc.loType == BCT::P)
-        flux[0] = -D*(data[grd.I[0]] - data[grd.I.back()])/grd.dx;
-    else if(bc.loType == BCT::N)
-        flux[0] = bc.lo;
-    else {
-        cerr << "\n\nERROR: loType unknown\n" << endl;
-        exit(0);
-    }
+    //if(bc.loType == BCT::D)
+    //    flux[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx);
+    //else if(bc.loType == BCT::P)
+    //    flux[0] = -D*(data[grd.I[0]] - data[grd.I.back()])/grd.dx;
+    //else if(bc.loType == BCT::N)
+    //    flux[0] = bc.lo;
+    //else {
+    //    cerr << "\n\nERROR: loType unknown\n" << endl;
+    //    exit(0);
+    //}
 
-    //----------- interior fluxes
+    ////----------- interior fluxes
 
-    for(size_t i=1; i<grd.ngrd; i++)
-        flux[i] = -D*(data[grd.I[i]]-data[grd.I[i-1]])/grd.dx;
+    //for(size_t i=1; i<grd.ngrd; i++)
+    //    flux[i] = -D*(data[grd.I[i]]-data[grd.I[i-1]])/grd.dx;
 
-    //----------- right (hi) boundary flux
+    ////----------- right (hi) boundary flux
 
-    if(bc.hiType == BCT::D)
-        flux[grd.ngrd] = -D*(bc.hi - data[grd.I[grd.ngrd-1]])/(0.5*grd.dx);
-    else if(bc.hiType == BCT::P)
-        flux[grd.ngrd] = flux[0];
-    else if(bc.hiType == BCT::N)
-        flux[grd.ngrd] = bc.hi;
-    else {
-        cerr << "\n\nERROR: hiType unknown\n" << endl;
-        exit(0);
-    }
+    //if(bc.hiType == BCT::D)
+    //    flux[grd.ngrd] = -D*(bc.hi - data[grd.I[grd.ngrd-1]])/(0.5*grd.dx);
+    //else if(bc.hiType == BCT::P)
+    //    flux[grd.ngrd] = flux[0];
+    //else if(bc.hiType == BCT::N)
+    //    flux[grd.ngrd] = bc.hi;
+    //else {
+    //    cerr << "\n\nERROR: hiType unknown\n" << endl;
+    //    exit(0);
+    //}
 
-    //-----------
+    ////-----------
 
     return flux;
 }
@@ -112,6 +114,6 @@ void Variable_ygas::setRateTrn(const Grid &grd) {
 // @param dt timestep size
 
 void Variable_ygas::advance(const Grid &grd, double dt) {
-    for(size_t i=0; i<data.size(); i++)
-        data[grd.I[i]] += dt *  rateTrn[i];
+    //todo for(size_t i=0; i<data.size(); i++)
+    //        data[grd.I[i]] += dt *  rateTrn[i];
 }

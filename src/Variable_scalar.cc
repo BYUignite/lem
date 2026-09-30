@@ -10,9 +10,10 @@ using namespace std;
 // @param _ngrd size of data array
 
 Variable_scalar::Variable_scalar(const std::string _name, const size_t _ngrd) :
-    Variable(_name) {
+    Variable(_name),
+    data(vector<double>(_ngrd,0.0))
+    {
 
-    data = vector<double>(_ngrd, 0.0);
     rateTrn = vector<double>(_ngrd, 0.0);
 
     YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");

@@ -13,8 +13,12 @@ class Variable_ygas : public Variable {
 
     //////////////////// DATA MEMBERS //////////////////////
 
-    size_t nsp;    
-    std::vector<std::string> spNames;
+    size_t                           nsp;    
+    std::vector<std::string>         spNames;
+
+    private: 
+
+    std::vector<std::vector<double>> datav;           // data for vector variables, like yi, soot moments
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
 
@@ -27,8 +31,9 @@ class Variable_ygas : public Variable {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
     virtual double get_dtmin(const Grid &grd);              ///< minimum transport-based timestep size (explicit euler stability)
-    virtual void setRateTrn(const Grid &grd);
-    virtual void advance(const Grid &grd, double dt);
+    virtual void   setRateTrn(const Grid &grd);
+    virtual void   advance(const Grid &grd, double dt);
+    virtual double getData(const size_t igrd, const size_t ivar) { return datav[igrd][ivar]; };
 
     private: 
         std::vector<double> getFluxes(const Grid &grd);
