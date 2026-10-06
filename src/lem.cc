@@ -47,9 +47,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
         cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
         exit(0);
     }
-    double dx = _Ldomain / ngrd;             // nominally eta/6, slightly less +- 1/ngrd truncation
-
-    grd = Grid(ngrd, _Ldomain, dx);
+    grd = Grid(ngrd, _Ldomain);
 
     //----------- set random generator
 
@@ -128,6 +126,7 @@ void LEM::tripletMap(const size_t istart, const size_t nEddy, vector<size_t> &I)
 ////////////////////////////////////////////////////////////////////////////////
 // Sample an eddy position (cell index) and size (in cells)
 // The eddy size will be a multiple of 3, and >= 6.
+// Assuming uniform grid spacing
 // @return a tuple of the starting index, and number of cells in the eddy.
 
 tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
@@ -146,7 +145,7 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 
         //-------- convert l to number of cells as multiple of 3
 
-        nEddy = round(l/grd.dx);
+        nEddy = round(l/grd.dx[0]);
         size_t slop = nEddy % 3;
         if(slop == 1)                   // round down
             nEddy--;
@@ -268,7 +267,7 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     if(pvars[0]->bc.loType == BCT::D)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.lo;
     else if(pvars[0]->bc.loType == BCT::N)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[0]) - pvars[0]->bc.lo*grd.dx*0.5;
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[0]) - pvars[0]->bc.lo*grd.dx[0]*0.5;
 
     for(size_t i=0; i<grd.ngrd; i++)
         ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->getData(grd.I[i]);
@@ -277,7 +276,7 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     if(pvars[0]->bc.hiType == BCT::D)
         ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.hi;
     else if(pvars[0]->bc.hiType == BCT::N)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[grd.ngrd-1]) + pvars[0]->bc.hi*grd.dx*0.5;
+        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[grd.ngrd-1]) + pvars[0]->bc.hi*grd.dx.back()*0.5;
 
     //-----------------
 

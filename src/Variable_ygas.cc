@@ -1,4 +1,5 @@
 #include <iostream>
+#include <algorithm>                 // min_element
 #include "Variable_ygas.h"
 #include "BC.h"
 
@@ -39,10 +40,13 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd, const size_
 
 ////////////////////////////////////////////////////////////////////////////////
 // Minimum transport-based timestep size (explicit Euler stability)
+// todo: fix D
 
 double Variable_ygas::get_dtmin(const Grid &grd) {
-    constexpr double D = 1.0;
-    return 0.5 * grd.dx * grd.dx / D;
+
+    const double D=1.0; // todo
+    auto min_iter= min_element(grd.dx.begin(), grd.dx.end());
+    return 0.5 * (*min_iter) * (*min_iter) / D; 
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -106,7 +110,7 @@ void Variable_ygas::setRateTrn(const Grid &grd) {
 
     vector<double> flux = getFluxes(grd);
     for(size_t i=0; i<grd.ngrd; i++)
-        rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx;
+        rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx[i];
 }
 
 ////////////////////////////////////////////////////////////////////////////////

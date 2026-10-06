@@ -1,4 +1,5 @@
 #include <iostream>
+#include <algorithm>                 // min_element
 #include "Variable_scalar.h"
 #include "BC.h"
 
@@ -32,6 +33,16 @@ Variable_scalar::Variable_scalar(const std::string _name, const size_t _ngrd) :
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+///
+/// minimum transport-based timestep size (explicit euler stability)
+/// @param grd Grid object
+
+double Variable_scalar::get_dtmin(const Grid &grd) { 
+    auto min_iter= min_element(grd.dx.begin(), grd.dx.end());
+    return 0.5 * (*min_iter) * (*min_iter) / D; 
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
 //
 // 0   1   2   3   4
@@ -45,9 +56,9 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
     //----------- left (lo) boundary flux
 
     if(bc.loType == BCT::D)
-        flux[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx);
+        flux[0] = -D*(data[grd.I[0]] - bc.lo)/(0.5*grd.dx[0]);
     else if(bc.loType == BCT::P)
-        flux[0] = -D*(data[grd.I[0]] - data[grd.I.back()])/grd.dx;
+        flux[0] = -D*(data[grd.I[0]] - data[grd.I.back()])/(0.5*(grd.dx[0]+grd.dx.back()));
     else if(bc.loType == BCT::N)
         flux[0] = bc.lo;
     else {
@@ -58,12 +69,12 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
     //----------- interior fluxes
 
     for(size_t i=1; i<grd.ngrd; i++)
-        flux[i] = -D*(data[grd.I[i]]-data[grd.I[i-1]])/grd.dx;
+        flux[i] = -D*(data[grd.I[i]]-data[grd.I[i-1]])/(0.5*(grd.dx[i]+grd.dx[i-1]));
 
     //----------- right (hi) boundary flux
 
     if(bc.hiType == BCT::D)
-        flux[grd.ngrd] = -D*(bc.hi - data[grd.I[grd.ngrd-1]])/(0.5*grd.dx);
+        flux[grd.ngrd] = -D*(bc.hi - data[grd.I[grd.ngrd-1]])/(0.5*grd.dx.back());
     else if(bc.hiType == BCT::P)
         flux[grd.ngrd] = flux[0];
     else if(bc.hiType == BCT::N)
@@ -90,7 +101,7 @@ void Variable_scalar::setRateTrn(const Grid &grd) {
 
     vector<double> flux = getFluxes(grd);
     for(size_t i=0; i<grd.ngrd; i++)
-        rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx;
+        rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx[i];
 }
 
 ////////////////////////////////////////////////////////////////////////////////
