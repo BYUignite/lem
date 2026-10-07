@@ -29,7 +29,7 @@ class Variable {
     virtual double get_dtmin(const Grid &grd) { return 0.0; }           ///< minimum transport-based timestep size (explicit euler stability)
     virtual void   setRateTrn(const Grid &grd) {};
     virtual void   advance(const Grid &grd, double dt) {};
-    virtual double getData(const size_t i) { return 0; };
-    virtual double getData(const size_t igrd, const size_t ivar) { return 0; };
+    virtual double getData(const size_t i) const { return 0; };
+    virtual double getData(const size_t igrd, const size_t ivar) const { return 0; };
 
 };

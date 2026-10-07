@@ -23,7 +23,7 @@ class Grid {
     Grid(const size_t _ngrd, const double _Ldomain) :
         ngrd(_ngrd),
         Ldomain(_Ldomain),
-        dx(std::vector<double>(_Ldomain/_ngrd)),
+        dx(std::vector<double>(_ngrd, _Ldomain/_ngrd)),
         I(std::vector<size_t>(_ngrd)),
         xpos(std::vector<double>(_ngrd)) {
 
@@ -36,8 +36,4 @@ class Grid {
             xpos[i] = xpos[i-1] + dx[0];
         }
     }
-
-    //////////////////// MEMBER FUNCTIONS
-
-
 };

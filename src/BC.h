@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 enum class BCT { D, N, P, size };         ///< Dirichlet, Neumann, Periodic
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -10,8 +12,8 @@ struct BC {
 
     public: 
         
-        double lo = 0.0;        ///< lo/left bc value
-        double hi = 1.0;        ///< hi/right bc value
-        BCT    loType = BCT::D; ///< lo/left boundary
-        BCT    hiType = BCT::D; ///< hi/right boundary
+        std::vector<double> lo;      ///< lo/left bc value
+        std::vector<double> hi;      ///< hi/right bc value
+        BCT                 loType;  ///< lo/left boundary
+        BCT                 hiType;  ///< hi/right boundary
 };

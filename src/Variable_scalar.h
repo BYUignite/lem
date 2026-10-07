@@ -2,7 +2,6 @@
 
 #include "Variable.h"
 #include "Grid.h"
-#include "yaml-cpp/yaml.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -24,10 +23,10 @@ class Variable_scalar : public Variable {
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    virtual double get_dtmin(const Grid &grd);
-    virtual void   setRateTrn(const Grid &grd);
-    virtual void   advance(const Grid &grd, double dt);
-    virtual double getData(const size_t i) { return data[i]; };
+    virtual double get_dtmin(const Grid &grd) override ;
+    virtual void   setRateTrn(const Grid &grd) override ;
+    virtual void   advance(const Grid &grd, double dt) override ;
+    virtual double getData(const size_t i) const override { return data[i]; };
 
     private: 
         std::vector<double> getFluxes(const Grid &grd);

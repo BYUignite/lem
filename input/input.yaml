@@ -9,10 +9,27 @@ dtFactor:  0.5        # multiply the stable timestep size by this factor (dt = d
 dtWrite:   0.001      # time between output file
 
 case_data:              # case specific parameters (see data_*.cc)
-  scalar:
-    D:         2.1E-5   # scalar diffusivity
-    BC:
-      lo: 0.0           # left boundary condition
-      hi: 1.0           # right boundary condition
-      loType: D         # D for Dirichlet, N for Neumann, P for Periodic
-      hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
+    scalar:
+        D:         2.24E-5  # scalar diffusivity
+        BC:
+            loType: D         # D for Dirichlet, N for Neumann, P for Periodic
+            hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
+            lo: 0.0           # left boundary condition (not needed for P)
+            hi: 1.0           # right boundary condition (not needed for P)
+    ygas:
+        Dref:     2.24E-5   # thermal diffusivity of air at 300 K, 1 atm (N2/O2 = 3.76 moles/mole)
+        BC:
+            loType: D         # D for Dirichlet, N for Neumann, P for Periodic
+            hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
+            lo:
+                O2: 0.233     # mass fractions
+                N2: 0.767
+            hi:
+                CH4: 1.0      # mass fractions
+    enth:
+        BC:
+            loType: D         # D for Dirichlet, N for Neumann, P for Periodic
+            hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
+            lo:  1907.5770    # left boundary condition (not needed for P)
+            hi: -4645856.9    # right boundary condition (not needed for P)
+
