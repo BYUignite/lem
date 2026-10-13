@@ -1,0 +1,68 @@
+#pragma once
+
+#include <vector>
+#include <memory>
+#include <tuple>
+#include <random>
+#include <string>
+
+#include "Variable.h"
+#include "BC.h"
+#include "Grid.h"
+#include "Thermo.h"
+
+////////////////////////////////////////////////////////////////////////////////
+
+class LEM {
+
+
+    //////////////////// DATA MEMBERS //////////////////////
+
+    public: 
+
+        std::vector<std::shared_ptr<Variable>> pvars;       ///< vector of shared pointers to variables
+        Grid                                   grd;         ///< grid object
+
+        std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
+        std::mt19937                           MT;          ///< Mersenne Twister random number generator
+
+        double                                 eta;         ///< smallest eddy
+        double                                 Li;          ///< largest eddy
+        double                                 eddyRate;    ///< lambda * Ldomain
+
+        double                                 time;        ///< current simulation time
+        double                                 dtFactor;    ///< diffusive timestep size factor
+        double                                 Dref;        ///< referenece diffusivity, used to set dt
+
+        std::string                            dataDir;     ///< output directory
+
+        bool                                   isPeriodic;  ///< true if problem is periodic
+
+        Thermo                                 thrm;        ///< Thermo object
+
+        //-------------
+
+
+    //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
+    
+        LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
+            const double _N_eta, const double _C_lambda, const double _dtfactor, const std::string _dataDir);
+
+        ~LEM(){}
+
+    //////////////////// MEMBER FUNCTIONS /////////////////
+
+        void solve(const double tRun, const double dtWrite);
+        double get_dtmin();
+
+        virtual void writeDataFile(const std::string dataDir, 
+                                   const double time, 
+                                   const std::string prefix="data");
+
+    private:
+
+        std::tuple<size_t, size_t> sampleEddyLocationSize();
+        double                     sampleEddyTime();
+        void                       tripletMap(const size_t istart, const size_t ntm, std::vector<size_t> &I);
+        void                       advanceTransportEquations(const double dtAdvance, const double dtWrite);
+};

@@ -7,10 +7,12 @@
 #include <fstream>
 #include <sstream>
 
-#include "lem.h"
+#include "LEM.h"
 #include "Grid.h"
 #include "BC.h"
-#include "Variable_scalar.h"
+#include "Variable_scal.h"
+#include "Variable_enth.h"
+#include "Variable_ygas.h"
 #include "yaml-cpp/yaml.h"
 
 using namespace std;
@@ -64,13 +66,19 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
                (1.0-pow(eta/Li,4.0/3.0)) *
                grd.Ldomain;
 
+    //----------- thrm setup by default (empty) constructor
+
     //----------- set pvars
 
-    pvars.push_back(make_shared<Variable_scalar>( "scalar", grd.ngrd));
-    scalar = pvars[0];
+    pvars.push_back(make_shared<Variable_scal>( "scalar",   grd.ngrd));
+    pvars.push_back(make_shared<Variable_enth>( "enthalpy", grd.ngrd, thrm));
+    pvars.push_back(make_shared<Variable_ygas>( "ymass",    grd.ngrd, thrm));
+
     isPeriodic = pvars[0]->bc.loType == BCT::P;
 
+    //-----------
 
+    Dref = _nu;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -171,6 +179,17 @@ double LEM::sampleEddyTime() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+///
+/// minimum transport-based timestep size (explicit euler stability)
+/// @param grd Grid object
+
+double LEM::get_dtmin() { 
+    auto min_iter= min_element(grd.dx.begin(), grd.dx.end());
+    return 0.5 * (*min_iter) * (*min_iter) / Dref; 
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
 // Solve LEM system
 // @param tRun run time to solve for
 // @param dtWrite time between output files (passed through to advanceTransportEquations)
@@ -204,7 +223,7 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
 void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrite) {
 
-    double dtStepNominal = pvars[0]->get_dtmin(grd) * dtFactor; 
+    double dtStepNominal = get_dtmin() * dtFactor; 
     double dtStep;
 
     static double tNextWrite = dtWrite;

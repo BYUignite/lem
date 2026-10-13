@@ -1,6 +1,8 @@
+#include <filesystem>
 #include <iostream>
-#include <algorithm>                 // min_element
-#include "Variable_ygas.h"
+#include <iterator>
+#include <numeric>                   // inner_product
+#include "Variable_enth.h"
 #include "BC.h"
 #include "yaml-cpp/yaml.h"
 
@@ -12,45 +14,41 @@ using namespace Cantera;
 // @param _name variable name
 // @param _ngrd size of data array
 
-Variable_enth::Variable_enth(const string _name, const size_t _ngrd):
-    Variable(_name), 
+Variable_enth::Variable_enth(const string _name, const size_t _ngrd,
+                             const Thermo &thrm) :
+    Variable(_name),
+    h(data)
     {
 
     data = vector<double>(_ngrd, 0.0);
-    rateTrnv = vector<vector<double>>(_ngrd, vector<double>(_ngrd, 0.0));
+    rateTrn = vector<double>(_ngrd, 0.0);
 
     //----------- boundary conditions
 
-    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
+    YAML::Node ifile = YAML::LoadFile("../input/input.yaml")["Vars"]["enth"];
 
-    char loType = inputFile["case_data"]["enth"]["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
-    char hiType = inputFile["case_data"]["enth"]["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
+    char loType = ifile["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
+    char hiType = ifile["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
     bc.loType = loType=='D' ? BCT::D : (loType=='N' ? BCT::N : BCT::P);
     bc.hiType = hiType=='D' ? BCT::D : (hiType=='N' ? BCT::N : BCT::P);
 
     if(bc.loType == BCT::P || bc.hiType == BCT::P)
         bc.loType = bc.hiType = BCT::P;
 
-    if(bc.loType != BCT::P) {            // load bc data values
-        bc.lo.resize(1);
-        bc.hi.resize(1);
-        bc.lo[0] = inputFile["case_data"]["enth"]["BC"]["lo"].as<double>();
-        bc.hi[0] = inputFile["case_data"]["enth"]["BC"]["hi"].as<double>();
-    }
+    if(bc.loType == BCT::D)
+        bc.lo = vector<double>(1, thrm.h0);
+    else if(bc.loType == BCT::N)
+        bc.lo = vector<double>(1, ifile["BC"]["lo"].as<double>());
+
+    if(bc.hiType == BCT::D)
+        bc.hi = vector<double>(1, thrm.h1);
+    else if(bc.hiType == BCT::N)
+        bc.hi = vector<double>(1,ifile["BC"]["hi"].as<double>());
 
     //----------- initialize data
 
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Minimum transport-based timestep size (explicit Euler stability)
-// todo: fix D
-
-double Variable_ygas::get_dtmin(const Grid &grd) {
-
-    const double D=1.0; // todo
-    auto min_iter= min_element(grd.dx.begin(), grd.dx.end());
-    return 0.5 * (*min_iter) * (*min_iter) / D; 
+    for(size_t i=0; i<data.size(); i++)
+        data[i] = i < data.size()/2 ? thrm.h0 : thrm.h1;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -62,96 +60,87 @@ double Variable_ygas::get_dtmin(const Grid &grd) {
 //
 // j_i = -rho*D_i*grad(y_i) - rho*D_i*y_i/M * grad(M)
 
-vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
-                                                const Variable &h,
-                                                shared_ptr<ThermoPhase> gas,
-                                                shared_ptr<Transport>   trn) {
+std::vector<double> Variable_enth::getFluxes(const Grid &grd,
+                                             const Variable &y,
+                                             const vector<vector<double>> &jflx,
+                                             Thermo &thrm) {
 
-    //todo: hbclo, hbchi
     /////////////////
 
-    vector<vector<double>>        flux(grd.ngrd+1, vector<double>(nsp));
-    const vector<vector<double>> &y = data;
-    const vector<size_t>         &I = grd.I;
+    vector<double>       flux(grd.ngrd+1);
+    const vector<double> &h = data;
+    const vector<size_t> &I = grd.I;
 
+    auto gas = thrm.gas;
+    auto trn = thrm.trn;
 
-    int ngrd = grd.ngrd;
+    size_t ngrd = grd.ngrd;
+    size_t nsp  = thrm.gas->nSpecies();
 
-    ///////////////// cell center rho, D, M
+    ///////////////// cell center hsp, T, thermal conductivity
 
-    vector<vector<double>> D(ngrd, vector<double>(nsp));
-    vector<double>         rho(ngrd);
-    vector<double>         M(ngrd);
+    vector<vector<double>> hsp(ngrd, vector<double>(nsp));
+    vector<double>         T(ngrd);
+    vector<double>         tcnd(ngrd);
 
     for(int i=0; i<ngrd; i++) {
-        gas->setMassFractions_NoNorm(y[I[i]].data());
-        gas->setState_HP(h.getData(I[i]), gas->pressure());
+        gas->setMassFractions_NoNorm(y.getDataPtr(I[i]));
+        gas->setState_HP(h[I[i]], gas->pressure());
 
-        rho[i] = gas->density();
-        M[i]   = gas->meanMolecularWeight();
-        trn->getMixDiffCoeffs(D[i].data());
+        gas->getPartialMolarEnthalpies(hsp[i].data());         // J/kmol for each species
+        T[i] = gas->temperature();
+        tcnd[i] = trn->thermalConductivity();
     }
 
     ///////////////// interpolate to faces
 
-    vector<vector<double>> Df(ngrd+1, vector<double>(nsp));
-    vector<vector<double>> yf(ngrd+1, vector<double>(nsp));
-    vector<double>         rhof(ngrd+1);
-    vector<double>         Mf(ngrd+1);
+    vector<vector<double>> hspf(ngrd+1, vector<double>(nsp));  // J/kg for reach species
+    vector<double>         tcndf(ngrd+1);
+    double                 Tflo, Tfhi;                         // boundary face temperatures (if needed)
 
     //--------------- interior
 
     double f;                                       // interpolation factor
     for(size_t i=1; i<ngrd; i++) {                  // interior faces
         f = grd.dx[i-1]/(grd.dx[i-1] + grd.dx[i]);  // interpolation factor
-        rhof[i] = rho[i-1]*(1.0-f) + rho[i]*f;
-        Mf[i]   = M[i-1]  *(1.0-f) + M[i]  *f;
-        for(size_t k=0; k<nsp; k++) {
-            yf[i][k] = y[I[i-1]][k]*(1.0-f) + y[I[i]][k]*f;
-            Df[i][k] = D[i-1][k]*(1.0-f) + D[i][k]*f;
-        }
+        tcndf[i] = tcnd[i-1]*(1.0-f) + tcnd[i]*f;
+        for(size_t k=0; k<nsp; k++)
+            hspf[i][k] = (hsp[i-1][k]*(1.0-f) + hsp[i][k]*f)/gas->molecularWeight(k);
     }
 
     //--------------- boundaries (lo)
 
     if(bc.loType == BCT::P) {
         f = grd.dx.back()/(grd.dx.back() + grd.dx[0]);  // interpolation factor
-        rhof[0] = rho.back()*(1.0-f) + rho[0]*f;
-        Mf[0]   = M.back()  *(1.0-f) + M[0]  *f;
-        for(size_t k=0; k<nsp; k++) {
-            yf[0][k] = y[I.back()][k]*(1.0-f) + y[I[0]][k]*f;
-            Df[0][k] = D.back()[k]*(1.0-f) + D[0][k]*f;
-        }
+        tcndf[0] = tcnd.back()*(1.0-f) + tcnd[0]*f;
+        for(size_t k=0; k<nsp; k++)
+            hspf[0][k] = (hsp.back()[k]*(1.0-f) + hsp[0][k]*f)/gas->molecularWeight(k);
     }
     else if(bc.loType == BCT::D) {
+        gas->setMassFractions(y.bc.lo.data());
+        gas->setState_HP(bc.lo[0], gas->pressure());
+        Tflo = gas->temperature();                      // should be redundant with thrm.T0
+        tcndf[0] = trn->thermalConductivity();
+        gas->getPartialMolarEnthalpies(hspf[0].data()); // J/kmol for each species
         for(size_t k=0; k<nsp; k++)
-            yf[0][k] = bc.lo[k];
-        gas->setMassFractions_NoNorm(yf[0].data());
-        gas->setState_HP(h.bc.lo[0], gas->pressure());
-        rhof[0] = gas->density();
-        Mf[0]   = gas->meanMolecularWeight();
-        trn->getMixDiffCoeffs(Df[0].data());
+            hspf[0][k] /= gas->molecularWeight(k);
     }
     // BCT::N not needed
 
     //--------------- boundaries (hi)
 
     if(bc.hiType == BCT::P) {
-        rhof.back() = rhof[0];
-        Mf.back() = Mf[0];
-        for(size_t k=0; k<nsp; k++) {
-            yf.back()[k] = yf[0][k];
-            Df.back()[k] = Df[0][k];
-        }
+        tcndf.back() = tcndf[0];
+        hspf.back() = hspf[0];
     }
     else if(bc.hiType == BCT::D) {
+        gas->setMassFractions(y.bc.hi.data());
+        gas->setState_HP(bc.hi[0], gas->pressure());
+        Tfhi = gas->temperature();                      // should be redundant with thrm.T0
+        tcndf.back() = trn->thermalConductivity();
+        gas->getPartialMolarEnthalpies(hspf.back().data()); // J/kmol for each species
         for(size_t k=0; k<nsp; k++)
-            yf.back()[k] = bc.hi[k];
-        gas->setMassFractions_NoNorm(yf.back().data());
-        gas->setState_HP(h.bc.hi[0], gas->pressure());
-        rhof.back() = gas->density();
-        Mf.back()   = gas->meanMolecularWeight();
-        trn->getMixDiffCoeffs(Df.back().data());
+            hspf.back()[k] /= gas->molecularWeight(k);
     }
     // BCT::N not needed
 
@@ -159,70 +148,45 @@ vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
 
     //--------------- interior
 
-    double gradM;
-    double gradY;
     double gfac;
+    double gradT;
+    double hjsum;
     for(size_t i=1; i<ngrd; i++) {
         gfac = 2.0/(grd.dx[i-1]+grd.dx[i]);
-        gradM = (M[i] - M[i-1]) * gfac;
-        for(size_t k=0; k<nsp; k++) {
-            gradY = (y[I[i]][k] - y[I[i-1]][k]) * gfac;
-            flux[i][k] = -rhof[i]*Df[i][k] * (gradY + yf[i][k]/Mf[i]*gradM);
-        }
+        gradT = (T[i] - T[i-1]) * gfac;
+        hjsum = inner_product(hspf[i].begin(), hspf[i].end(), jflx[i].begin(), 0.0); 
+        flux[i] = -tcndf[i]*gradT + hjsum;
     }
 
     //--------------- boundaries (lo)
 
-    if(bc.loType == BCT::N) {
-        for(size_t k=0; k<nsp; k++)
-            flux[0][k] = bc.lo[k];
-    }
+    if(bc.loType == BCT::N)
+        flux[0] = bc.lo[0];
     else if(bc.loType == BCT::P) {
         gfac = 2.0/(grd.dx[0]+grd.dx.back());
-        gradM = (M[0] - M.back()) * gfac;
-        for(size_t k=0; k<nsp; k++) {
-            gradY = (y[I[0]][k] - y[I.back()][k]) * gfac;
-            flux[0][k] = -rhof[0]*Df[0][k] * (gradY + yf[0][k]/Mf[0]*gradM);
-        }
+        gradT = (T[0] - T.back()) * gfac;
+        hjsum = inner_product(hspf[0].begin(), hspf[0].end(), jflx[0].begin(), 0.0); 
+        flux[0] = -tcndf[0]*gradT + hjsum;
     }
     else {   // BCT::D
         gfac = 2.0/grd.dx[0];
-        gradM = (M[0] - Mf[0]) * gfac;
-        for(size_t k=0; k<nsp; k++) {
-            gradY = (y[I[0]][k] - yf[0][k]) * gfac;
-            flux[0][k] = -rhof[0]*Df[0][k] * (gradY + yf[0][k]/Mf[0]*gradM);
-        }
+        gradT = (T[0] - Tflo) * gfac;
+        hjsum = inner_product(hspf[0].begin(), hspf[0].end(), jflx[0].begin(), 0.0); 
+        flux[0] = -tcndf[0]*gradT + hjsum;
     }
 
     //--------------- boundaries (hi)
 
-    if(bc.hiType == BCT::N) {
-        for(size_t k=0; k<nsp; k++)
-            flux.back()[k] = bc.hi[k];
-    }
-    else if(bc.hiType == BCT::P) {
+    if(bc.hiType == BCT::N)
+        flux.back() = bc.hi[0];
+    else if(bc.hiType == BCT::P)
         flux.back() = flux[0];
-    }
     else {   // BCT::D
         gfac = 2.0/grd.dx.back();
-        gradM = (Mf.back() - M.back()) * gfac;
-        for(size_t k=0; k<nsp; k++) {
-            gradY = (yf.back()[k] - y[I.back()][k]) * gfac;
-            flux.back()[k] = -rhof.back()*Df.back()[k] * (gradY + yf.back()[k]/Mf.back()*gradM);
-        }
+        gradT = (Tfhi - T.back()) * gfac;
+        hjsum = inner_product(hspf.back().begin(), hspf.back().end(), jflx.back().begin(), 0.0); 
+        flux.back() = -tcndf.back()*gradT + hjsum;
     }
-    ///////////////// enforce sum_i j_i = 0
-
-    double jstar;                   // correction flux so sum(j)=0.
-                                    // ji_corrected = ji - Yi*jstar; jstar=sum(ji).
-    for(int i=0; i<=ngrd; i++) {
-        jstar = 0.0;
-        for(int k=0; k<nsp; k++)
-            jstar += flux[i][k];
-        for(int k=0; k<nsp; k++)
-            flux[i][k] -= y[I[i]][k] * jstar;
-    }
-
     ///////////////// 
 
     return flux;
@@ -236,18 +200,24 @@ vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
 // | * | * | * | * |
 //   0   1   2   3 
 
-void Variable_ygas::setRateTrn(const Grid &grd) {
+void Variable_enth::setRateTrn(const Grid &grd,
+                               const Variable &y,
+                               const vector<vector<double>> &jflx,
+                               Thermo &thrm) {
 
-    //vector<double> flux = getFluxes(grd);
-    //for(size_t i=0; i<grd.ngrd; i++)
-    //    rateTrn[i] = -(flux[i+1] - flux[i])/grd.dx[i];
+    auto flux = getFluxes(grd, y, jflx, thrm);
+    for(size_t i=0; i<grd.ngrd; i++) {
+        thrm.gas->setMassFractions(y.getDataPtr(grd.I[i]));
+        thrm.gas->setState_HP(h[grd.I[i]], thrm.P);
+        rateTrn[i] = -(flux[i+1] - flux[i])/(thrm.gas->density()*grd.dx[i]);
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Advance one Explicit Euler step of size dt
 // @param dt timestep size
 
-void Variable_ygas::advance(const Grid &grd, double dt) {
-    //todo for(size_t i=0; i<data.size(); i++)
-    //        data[grd.I[i]] += dt *  rateTrn[i];
+void Variable_enth::advance(const Grid &grd, double dt) {
+    for(size_t i=0; i<data.size(); i++)
+        data[grd.I[i]] += dt * rateTrn[i];
 }

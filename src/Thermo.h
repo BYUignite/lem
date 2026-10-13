@@ -1,0 +1,86 @@
+#pragma once
+
+#include "cantera/core.h"
+
+#include <memory>
+#include <vector>
+#include <string>
+
+////////////////////////////////////////////////////////////////////////////////
+///
+/// Helper class for treating two-stream systems of nominally fuel and oxidizer.
+///
+////////////////////////////////////////////////////////////////////////////////
+
+class Thermo {
+
+    public:
+
+    //////////////////// DATA MEMBERS //////////////////////
+
+        std::shared_ptr<Cantera::ThermoPhase> gas;
+        std::shared_ptr<Cantera::Transport>   trn;
+
+        int                 nsp;             ///< number of species in gas mechanism
+        double              P;               ///< pressure (Pa)
+        double              T0;              ///< stream mixf=0 temperature (K)
+        double              T1;              ///< stream mixf=1 temperature (K)
+        double              h0;              ///< stream mixf=0 enthalpy (J/kg)
+        double              h1;              ///< stream mixf=1 enthalpy (J/kg)
+        std::vector<double> y0;              ///< stream mixf=0 composition vector
+        std::vector<double> y1;              ///< stream mixf=1 composition vector
+
+        double              mixfStoic;       ///< stoichiometric mixture fraction
+
+                                             /// \fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
+        double              beta0;           ///< mixf = (beta-beta0) / (beta1-beta0)
+                                             ///< \fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
+        double              beta1;           ///< mixf = (beta-beta0) / (beta1-beta0)
+
+        std::vector<double> gCHON;           ///< gammas, as in beta = sum_i (y_i*gamma_i)
+
+    //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
+
+        Thermo();
+
+        Thermo(std::string mech, double P, double T0, double T1, 
+                std::string X0, std::string X1);
+
+        ~Thermo(){}
+
+    //////////////////// MEMBER FUNCTIONS /////////////////
+
+        void getProdOfCompleteComb(const double mixf,
+                                   std::vector<double> &ypcc,
+                                   double &hpcc,
+                                   double &Tpcc);
+
+        void getEquilibrium_HP(const double mixf,
+                                     std::vector<double> &yeq,
+                                     double &heq,
+                                     double &Teq);
+
+        void getEquilibrium_TP(const double mixf,
+                                     double Teq,
+                                     std::vector<double> &yeq,
+                                     double &heq);
+
+        void getMixingState(const double mixf,
+                            std::vector<double> &ymix,
+                            double &hmix,
+                            double &Tmix);
+
+        void setGasMixingState(const double mixf);
+
+        double getMixtureFraction(const double *y,
+                                  const bool doBeta01=false);
+
+    private:
+
+        void setStoicMixf();
+        std::vector<double> setElementMassFracs(const double *y);
+        std::vector<double> getElementMoles(const double *x,
+                                            double &nOnotFromO2,
+                                            double &nHnotFromH2O,
+                                            double &nCnotFromCO2);
+};

@@ -3,6 +3,7 @@
 #include "Variable.h"
 #include "Grid.h"
 #include "yaml-cpp/yaml.h"
+#include "Thermo.h"
 
 #include "cantera/core.h"
 
@@ -16,33 +17,39 @@ class Variable_ygas : public Variable {
 
     //////////////////// DATA MEMBERS //////////////////////
 
-    size_t                           nsp;      ///< number of species
+        size_t                           nsp;      ///< number of species
 
     private: 
 
-    std::vector<std::vector<double>> data;     ///< data for vector variables, like yi, soot moments
-    double                           Dref;     ///< reference thermal diffusity (for computeing stable timestep)
+        std::vector<std::vector<double>> data;     ///< data for vector variables, like yi, soot moments
+        std::vector<std::vector<double>> rateTrn;  ///< transport rate
+        std::vector<std::vector<double>> &y;       ///< referece to data
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
 
     public:
     
-    Variable_ygas(){}
-    Variable_ygas(const std::string _name, const size_t _ngrd, const size_t _nvar,
-                  std::shared_ptr<Cantera::ThermoPhase> gas);
+        Variable_ygas() : y(data) {}
+        Variable_ygas(const std::string _name, const size_t _ngrd, 
+                      const Thermo &thrm);
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    virtual double get_dtmin( const Grid &grd) override;              ///< minimum transport-based timestep size (explicit euler stability)
-    virtual void   setRateTrn(const Grid &grd) override;
-    virtual void   advance(   const Grid &grd, double dt) override;
-    virtual double getData(   const size_t igrd, const size_t ivar) const override { 
-        return data[igrd][ivar]; 
-    };
+        virtual void   setRateTrn(const Grid &grd, const Variable &h, Thermo &thrm) override;
+        virtual void   advance(   const Grid &grd, double dt) override;
+        virtual double getData(   const size_t igrd, const size_t ivar) const override { 
+            return data[igrd][ivar]; 
+        };
+        virtual const double* getDataPtr(const size_t igrd) const override {
+            return data[igrd].data();
+        };
+        virtual double getRateTrn(const size_t igrd, const size_t ivar) const override {
+            return rateTrn[igrd][ivar];
+        };
 
     private: 
-    std::vector<std::vector<double>> getFluxes(const Grid &grd,
-                                               const Variable &h,
-                                               std::shared_ptr<Cantera::ThermoPhase> gas,
-                                               std::shared_ptr<Cantera::Transport>   trn);
+
+        std::vector<std::vector<double>> getFluxes(const Grid &grd,
+                                                   const Variable &h,
+                                                   Thermo &thrm);
 };

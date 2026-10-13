@@ -18,26 +18,31 @@ class Variable_enth : public Variable {
 
     private: 
 
-    double data;     ///< data for vector variables, like yi, soot moments
+        std::vector<double> data;
+        std::vector<double> rateTrn;
+        std::vector<double> &h;       ///< referece to data
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
 
     public:
     
-    Variable_enth(){}
-    Variable_enth(const std::string _name, const size_t _ngrd);
+        Variable_enth() : h(data) {}
+        Variable_enth(const std::string _name, const size_t _ngrd,
+                      const Thermo &thrm);
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    virtual double get_dtmin( const Grid &grd) override;              ///< minimum transport-based timestep size (explicit euler stability)
-    virtual void   setRateTrn(const Grid &grd) override;
-    virtual void   advance(   const Grid &grd, double dt) override;
-    virtual double getData(const size_t i) const override { return data[i]; };
+        virtual void   setRateTrn(const Grid &grd,
+                                  const Variable &y,
+                                  const std::vector<std::vector<double>> &jflx,
+                                  Thermo &thrm) override;
+        virtual void   advance(   const Grid &grd, double dt) override;
+        virtual double getData(const size_t i) const override { return data[i]; };
+        virtual double getRateTrn(const size_t i) const override { return rateTrn[i]; };
 
     private: 
-    std::vector<std::vector<double>> getFluxes(const Grid &grd,
-                                               const Variable &y,
-                                               const std::vector<std::vector<double>> &jflx,
-                                               std::shared_ptr<Cantera::ThermoPhase> gas,
-                                               std::shared_ptr<Cantera::Transport>   trn);
+        std::vector<double> getFluxes(const Grid &grd,
+                                      const Variable &y,
+                                      const std::vector<std::vector<double>> &jflx,
+                                      Thermo &thrm);
 };

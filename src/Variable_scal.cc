@@ -1,6 +1,6 @@
 #include <iostream>
 #include <algorithm>                 // min_element
-#include "Variable_scalar.h"
+#include "Variable_scal.h"
 #include "BC.h"
 #include "yaml-cpp/yaml.h"
 
@@ -11,17 +11,17 @@ using namespace std;
 // @param _name scalar name
 // @param _ngrd size of data array
 
-Variable_scalar::Variable_scalar(const std::string _name, const size_t _ngrd) :
+Variable_scal::Variable_scal(const std::string _name, const size_t _ngrd) :
     Variable(_name),
     data(vector<double>(_ngrd,0.0))
     {
 
     rateTrn = vector<double>(_ngrd, 0.0);
 
-    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
-    D = inputFile["case_data"]["scalar"]["D"].as<double>();
-    char loType = inputFile["case_data"]["scalar"]["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
-    char hiType = inputFile["case_data"]["scalar"]["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
+    YAML::Node ifile = YAML::LoadFile("../input/input.yaml")["Vars"];
+    D = ifile["scal"]["D"].as<double>();
+    char loType = ifile["scal"]["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
+    char hiType = ifile["scal"]["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
     bc.loType = loType=='D' ? BCT::D : (loType=='N' ? BCT::N : BCT::P);
     bc.hiType = hiType=='D' ? BCT::D : (hiType=='N' ? BCT::N : BCT::P);
 
@@ -31,21 +31,14 @@ Variable_scalar::Variable_scalar(const std::string _name, const size_t _ngrd) :
     if(bc.loType != BCT::P) {
         bc.lo.resize(1);
         bc.hi.resize(1);
-        bc.lo[0] = inputFile["case_data"]["scalar"]["BC"]["lo"].as<double>();     // left boundary condition
-        bc.hi[0] = inputFile["case_data"]["scalar"]["BC"]["hi"].as<double>();     // right boundary condition
+        bc.lo[0] = ifile["scal"]["BC"]["lo"].as<double>();     // left boundary condition
+        bc.hi[0] = ifile["scal"]["BC"]["hi"].as<double>();     // right boundary condition
     }
+
+    //--------------- initial profile
+
     for(size_t i=0; i<data.size(); i++)
-        data[i] = i < data.size()/2 ? 0.0 : 1.0;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-///
-/// minimum transport-based timestep size (explicit euler stability)
-/// @param grd Grid object
-
-double Variable_scalar::get_dtmin(const Grid &grd) { 
-    auto min_iter= min_element(grd.dx.begin(), grd.dx.end());
-    return 0.5 * (*min_iter) * (*min_iter) / D; 
+        data[i] = i < data.size()/2 ? 0 : 1;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -55,7 +48,7 @@ double Variable_scalar::get_dtmin(const Grid &grd) {
 // | * | * | * | * |
 //   0   1   2   3 
 
-vector<double> Variable_scalar::getFluxes(const Grid &grd) {
+vector<double> Variable_scal::getFluxes(const Grid &grd) {
 
     vector<double> flux(grd.ngrd+1);
     
@@ -103,7 +96,7 @@ vector<double> Variable_scalar::getFluxes(const Grid &grd) {
 // | * | * | * | * |
 //   0   1   2   3 
 
-void Variable_scalar::setRateTrn(const Grid &grd) {
+void Variable_scal::setRateTrn(const Grid &grd) {
 
     vector<double> flux = getFluxes(grd);
     for(size_t i=0; i<grd.ngrd; i++)
@@ -114,7 +107,7 @@ void Variable_scalar::setRateTrn(const Grid &grd) {
 // Advance one Explicit Euler step of size dt
 // @param dt timestep size
 
-void Variable_scalar::advance(const Grid &grd, double dt) {
+void Variable_scal::advance(const Grid &grd, double dt) {
     for(size_t i=0; i<data.size(); i++)
-        data[grd.I[i]] += dt *  rateTrn[i];
+        data[grd.I[i]] += dt * rateTrn[i];
 }

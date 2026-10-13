@@ -1,35 +1,35 @@
-Ldomain:   0.01       # domain length (m)
-Li:        0.01       # integral scale (m)
-k:         1.0        # turbulent kinetic energy (m2/s2)
-nu:        1.5E-5     # kinematic viscosity (m2/s)
-tRun:      0.1        # run time (s)
-N_eta:     10.76      # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
-C_lambda:  15         # tuned model parameter ibid.
-dtFactor:  0.5        # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
-dtWrite:   0.001      # time between output file
+Ldomain:  0.01       # domain length (m)
+Li:       0.01       # integral scale (m)
+k:        1.0        # turbulent kinetic energy (m2/s2)
+nu:       1.5E-5     # kinematic viscosity (m2/s)
+tRun:     0.1        # run time (s)
+N_eta:    10.76      # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
+C_lambda: 15         # tuned model parameter ibid.
+dtFactor: 0.5        # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
+dtWrite:  0.001      # time between output file
 
-case_data:              # case specific parameters (see data_*.cc)
-    scalar:
-        D:         2.24E-5  # scalar diffusivity
+thermo: 
+    mech: "gri30.yaml"    # cantera mechanism
+    P:    101325          # system pressure (Pa)
+    T0:   300
+    X0:   "O2:1, N2:7.52"
+    T1:   300
+    X1:   "CH4:1"
+
+Vars:
+    scal:
+        D: 2.24E-5      # scalar diffusivity
         BC:
-            loType: D         # D for Dirichlet, N for Neumann, P for Periodic
-            hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
-            lo: 0.0           # left boundary condition (not needed for P)
-            hi: 1.0           # right boundary condition (not needed for P)
+            loType: D       # D for Dirichlet, N for Neumann, P for Periodic
+            hiType: D       # D for Dirichlet, N for Neumann, P for Periodic
+            lo:     0.0     # D or N value (not needed for P)
+            hi:     1.0     # D or N value (not needed for P)
     ygas:
-        Dref:     2.24E-5   # thermal diffusivity of air at 300 K, 1 atm (N2/O2 = 3.76 moles/mole)
         BC:
-            loType: D         # D for Dirichlet, N for Neumann, P for Periodic
-            hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
-            lo:
-                O2: 0.233     # mass fractions
-                N2: 0.767
-            hi:
-                CH4: 1.0      # mass fractions
+            loType: D         # D (use thermo: X0); N (set lo, single value); P
+            hiType: D         # D (use thermo: X1); N (set hi, single value); P
     enth:
         BC:
-            loType: D         # D for Dirichlet, N for Neumann, P for Periodic
-            hiType: D         # D for Dirichlet, N for Neumann, P for Periodic
-            lo:  1907.5770    # left boundary condition (not needed for P)
-            hi: -4645856.9    # right boundary condition (not needed for P)
+            loType: D         # D (use thermo: X0 and T0); N (set lo); P
+            hiType: D         # D (use thermo: X1 and T1); N (set hi); P
 

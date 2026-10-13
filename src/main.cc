@@ -3,7 +3,7 @@
 #include <string>
 #include <filesystem>
 #include "yaml-cpp/yaml.h"
-#include "lem.h"
+#include "LEM.h"
 
 using namespace std;
 using namespace std::filesystem;

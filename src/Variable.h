@@ -4,6 +4,7 @@
 #include <string>
 #include "BC.h"
 #include "Grid.h"
+#include "Thermo.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -13,23 +14,30 @@ class Variable {
 
     public: 
     
-    std::string                      name;
-    BC                               bc;
-    std::vector<double>              rateTrn;
-    std::vector<std::vector<double>> rateTrnv;
+        std::string name;
+        BC          bc;
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
-    Variable(){}
+        Variable(){}
 
-    Variable(const std::string _name) : name(_name) {}
+        Variable(const std::string _name) : name(_name) {}
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-    virtual double get_dtmin(const Grid &grd) { return 0.0; }           ///< minimum transport-based timestep size (explicit euler stability)
-    virtual void   setRateTrn(const Grid &grd) {};
-    virtual void   advance(const Grid &grd, double dt) {};
-    virtual double getData(const size_t i) const { return 0; };
-    virtual double getData(const size_t igrd, const size_t ivar) const { return 0; };
+        virtual void   setRateTrn(const Grid &grd) {};
+        virtual void   setRateTrn(const Grid &grd,
+                                  const Variable &h,
+                                  Thermo &thrm) {}
+        virtual void   setRateTrn(const Grid &grd,
+                                  const Variable &y,
+                                  const std::vector<std::vector<double>> &jflx,
+                                  Thermo &thrm) {}
+        virtual void   advance(const Grid &grd, double dt) {};
+        virtual double getData(const size_t i) const { return 0; };
+        virtual double getData(const size_t igrd, const size_t ivar) const { return 0; };
+        virtual const double* getDataPtr(const size_t igrd) const { return nullptr; };
+        virtual double getRateTrn(const size_t i) const { return 0; };
+        virtual double getRateTrn(const size_t igrd, const size_t ivar) const { return 0; };
 
 };

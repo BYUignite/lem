@@ -6,9 +6,11 @@
 
 add_executable(lem.x)
 target_sources(lem.x PRIVATE main.cc
-                             lem.cc
-                             Variable_scalar.cc
-                             Variable_ygas.cc)
+                             LEM.cc
+                             Thermo.cc
+                             Variable_scal.cc
+                             Variable_ygas.cc
+                             Variable_enth.cc)
 
 set_property(TARGET lem.x PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)  # adds LC_RPATH to executable
 
