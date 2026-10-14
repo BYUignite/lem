@@ -74,6 +74,10 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     pvars.push_back(make_shared<Variable_enth>( "enthalpy", grd.ngrd, thrm));
     pvars.push_back(make_shared<Variable_ygas>( "ymass",    grd.ngrd, thrm));
 
+    scal = pvars[0];
+    enth = pvars[1];
+    ygas = pvars[2];
+
     isPeriodic = pvars[0]->bc.loType == BCT::P;
 
     //-----------
@@ -239,7 +243,9 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        pvars[0]->setRateTrn(grd);
+        scal->setRateTrn(grd);
+        auto jflux = ygas->setRateTrn(grd, *enth, thrm);
+        enth->setRateTrn(grd, *ygas, jflux, thrm);
 
         for(size_t k=0; k<pvars.size(); k++)
             pvars[k]->advance(grd, dtStep);
@@ -275,27 +281,29 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
 
     ofile << "# time (s)  = " << time << endl;
     ofile << "#";
-    int j=1;
+    int j=0;
     ofile << setw(15) << "00" << j++ << "_x";
-    ofile << setw(13) << "00" << j++ << pvars[0]->name;
+    for(size_t i=0; i<pvars.size(); i++) {
+        if(pvars[i]->name != "ymass")
+            ofile << setw(13) << "00" << j++ << "_" << pvars[i]->name;
+        else
+            for(size_t k=0; k<thrm.gas->nSpecies(); k++)
+                ofile << setw(13) << "00" << j++ << "_y" << thrm.gas->speciesName(k);
+    }
 
     ofile << scientific;
     ofile << setprecision(10);
 
-    double x = 0.0;
-    if(pvars[0]->bc.loType == BCT::D)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.lo[0];
-    else if(pvars[0]->bc.loType == BCT::N)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[0]) - pvars[0]->bc.lo[0]*grd.dx[0]*0.5;
-
-    for(size_t i=0; i<grd.ngrd; i++)
-        ofile << endl << setw(19) << grd.xpos[i] << setw(19) << pvars[0]->getData(grd.I[i]);
-
-    x = grd.Ldomain;
-    if(pvars[0]->bc.hiType == BCT::D)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->bc.hi[0];
-    else if(pvars[0]->bc.hiType == BCT::N)
-        ofile << endl << setw(19) << x << setw(19) << pvars[0]->getData(grd.I[grd.ngrd-1]) + pvars[0]->bc.hi[0]*grd.dx.back()*0.5;
+    for(size_t i=0; i<grd.ngrd; i++) {
+        ofile << endl << setw(19) << grd.xpos[i];
+        for(size_t j=0; j<pvars.size(); j++) {
+            if(pvars[j]->name != "ymass")
+                ofile << setw(19) << pvars[j]->getData(grd.I[i]);
+            else
+                for(size_t k=0; k<thrm.gas->nSpecies(); k++)
+                    ofile << setw(19) << pvars[j]->getData(grd.I[i], k);
+        }
+    }
 
     //-----------------
 

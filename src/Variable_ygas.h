@@ -35,7 +35,7 @@ class Variable_ygas : public Variable {
 
     //////////////////// MEMBER FUNCTIONS /////////////////
 
-        virtual void   setRateTrn(const Grid &grd, const Variable &h, Thermo &thrm) override;
+        virtual std::vector<std::vector<double>> setRateTrn(const Grid &grd, const Variable &h, Thermo &thrm) override;
         virtual void   advance(   const Grid &grd, double dt) override;
         virtual double getData(   const size_t igrd, const size_t ivar) const override { 
             return data[igrd][ivar]; 

@@ -230,9 +230,9 @@ vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
 // | * | * | * | * |
 //   0   1   2   3 
 
-void Variable_ygas::setRateTrn(const Grid &grd,
-                               const Variable &h,
-                               Thermo &thrm) {
+vector<vector<double>> Variable_ygas::setRateTrn(const Grid &grd,
+                                                 const Variable &h,
+                                                 Thermo &thrm) {
 
     auto flux = getFluxes(grd, h, thrm);
     for(size_t i=0; i<grd.ngrd; i++) {
@@ -241,6 +241,7 @@ void Variable_ygas::setRateTrn(const Grid &grd,
         for(size_t k=0; k<nsp; k++)
             rateTrn[i][k] = -(flux[i+1][k] - flux[i][k])/(thrm.gas->density()*grd.dx[i]);
     }
+    return flux;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -40,6 +40,10 @@ class LEM {
 
         Thermo                                 thrm;        ///< Thermo object
 
+        std::shared_ptr<Variable>              scal;
+        std::shared_ptr<Variable>              enth;
+        std::shared_ptr<Variable>              ygas;
+
         //-------------
 
 
