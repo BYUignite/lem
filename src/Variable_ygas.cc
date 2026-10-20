@@ -257,6 +257,6 @@ void Variable_ygas::advance(const Grid &grd, double dt,
     for(size_t i=0; i<data.size(); i++) {
         for(size_t k=0; k<nsp; k++)
             data[grd.I[i]][k] += dt * rateTrn[i][k];
-        brxr.react(h.getData(i), P, data[i], dt);
+        brxr.react(h.getData(grd.I[i]), P, data[grd.I[i]], dt);
     }
 }
