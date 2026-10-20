@@ -19,6 +19,7 @@ class Thermo {
     //////////////////// DATA MEMBERS //////////////////////
 
         std::shared_ptr<Cantera::ThermoPhase> gas;
+        std::shared_ptr<Cantera::Kinetics>    kin;
         std::shared_ptr<Cantera::Transport>   trn;
 
         int                 nsp;             ///< number of species in gas mechanism

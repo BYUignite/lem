@@ -22,6 +22,7 @@ Variable_enth::Variable_enth(const string _name, const size_t _ngrd,
 
     data = vector<double>(_ngrd, 0.0);
     rateTrn = vector<double>(_ngrd, 0.0);
+    vt = VT::enth;
 
     //----------- boundary conditions
 

@@ -17,6 +17,7 @@ Thermo::Thermo() {
     auto sol = newSolution(ifile["mech"].as<string>());
     gas = sol->thermo();
     trn = sol->transport();
+    kin = sol->kinetics();
     nsp = gas->nSpecies();
     P = ifile["P"].as<double>();
 

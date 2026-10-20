@@ -16,6 +16,7 @@ Variable_scal::Variable_scal(const std::string _name, const size_t _ngrd) :
     data(vector<double>(_ngrd,0.0))
     {
 
+    vt = VT::scal;
     rateTrn = vector<double>(_ngrd, 0.0);
 
     YAML::Node ifile = YAML::LoadFile("../input/input.yaml")["Vars"];

@@ -10,6 +10,7 @@
 #include "BC.h"
 #include "Grid.h"
 #include "Thermo.h"
+#include "batchReactor.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -43,6 +44,8 @@ class LEM {
         std::shared_ptr<Variable>              scal;
         std::shared_ptr<Variable>              enth;
         std::shared_ptr<Variable>              ygas;
+
+        std::shared_ptr<batchReactor>          brxr;
 
         //-------------
 

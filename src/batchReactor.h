@@ -37,7 +37,7 @@ public:
 
     virtual ~batchReactor() {}
 
-    virtual void react(double &h, double &P, std::vector<double> &y, const double tRun);
+    virtual void react(double h, double P, std::vector<double> &y, const double tRun);
 
     void eval(double t, double *vars, double *dvarsdt, double *not_used);  // rhsf: dydt = rhsf
 

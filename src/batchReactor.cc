@@ -26,28 +26,26 @@ batchReactor::batchReactor(shared_ptr<Cantera::ThermoPhase> _gas,
 ///////////////////////////////////////////////////////////////////////////////
 /// \brief Simulates a reaction in the batch reactor.
 /// 
-/// \param h Heat of the reactor.
-/// \param y Vector of species mass fractions.
-/// \param tRun Time for the simulation.
+/// \param h enthalpy of the reactor (J/kg)
+/// \param y species mass fractions
+/// \param tRun run time (s)
 ///
 ///////////////////////////////////////////////////////////////////////////////
 
-void batchReactor::react(double &h, double &P, std::vector<double> &y, const double tRun) {
-    // Set mass fractions and state
+void batchReactor::react(double h, double P, std::vector<double> &y, const double tRun) {
+
     gas->setMassFractions(&y[0]);
     gas->setState_HP(h, gas->pressure());
 
-    // Store fixed enthalpy and pressure
     h_fixed = h;
     P_fixed = P;
 
-    // Reinitialize the integrator
     integrator->reinitialize(0.0, *this);
 
-    // Integrate over the given time
     integrator->integrate(tRun);
 
-    // Get the solution and update species mass fractions
+    //--------------- recover the solution
+
     double *solution = integrator->solution();
     for (int k = 0; k < nvar; k++)
         y[k] = solution[k];
@@ -69,7 +67,7 @@ void batchReactor::eval(double t, double *vars, double *dvarsdt, double *not_use
 
     // Calculate density and reaction rates
     double rho = gas->density();
-    std::vector<double> rr(gas->nSpecies());
+    vector<double> rr(gas->nSpecies());
     kin->getNetProductionRates(&rr[0]);
     for (size_t k = 0; k < gas->nSpecies(); k++)
         dvarsdt[k] = rr[k] * gas->molecularWeight(k) / rho;

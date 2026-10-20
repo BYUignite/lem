@@ -1,6 +1,7 @@
 #include <iostream>
 #include "Variable_ygas.h"
 #include "BC.h"
+#include "batchReactor.h"
 #include "yaml-cpp/yaml.h"
 
 using namespace std;
@@ -22,6 +23,8 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd,
 
     data    = vector<vector<double>>(_ngrd, vector<double>(nsp, 0.0));
     rateTrn = vector<vector<double>>(_ngrd, vector<double>(nsp, 0.0));
+
+    vt = VT::ygas;
 
     //----------- boundary conditions
 
@@ -248,9 +251,12 @@ vector<vector<double>> Variable_ygas::setRateTrn(const Grid &grd,
 // Advance one Explicit Euler step of size dt
 // @param dt timestep size
 
-void Variable_ygas::advance(const Grid &grd, double dt) {
+void Variable_ygas::advance(const Grid &grd, double dt,
+                            batchReactor &brxr, Variable &h, double P) {
 
-    for(size_t i=0; i<data.size(); i++)
+    for(size_t i=0; i<data.size(); i++) {
         for(size_t k=0; k<nsp; k++)
             data[grd.I[i]][k] += dt * rateTrn[i][k];
+        brxr.react(h.getData(i), P, data[i], dt);
+    }
 }

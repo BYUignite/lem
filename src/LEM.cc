@@ -70,9 +70,9 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //----------- set pvars
 
-    pvars.push_back(make_shared<Variable_scal>( "scalar",   grd.ngrd));
-    pvars.push_back(make_shared<Variable_enth>( "enthalpy", grd.ngrd, thrm));
-    pvars.push_back(make_shared<Variable_ygas>( "ymass",    grd.ngrd, thrm));
+    pvars.push_back(make_shared<Variable_scal>( "scal", grd.ngrd));
+    pvars.push_back(make_shared<Variable_enth>( "enth", grd.ngrd, thrm));
+    pvars.push_back(make_shared<Variable_ygas>( "ygas", grd.ngrd, thrm));
 
     scal = pvars[0];
     enth = pvars[1];
@@ -83,6 +83,10 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     //-----------
 
     Dref = _nu;
+
+    //-----------
+
+    brxr = make_shared<batchReactor>(thrm.gas, thrm.kin);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -248,7 +252,10 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         enth->setRateTrn(grd, *ygas, jflux, thrm);
 
         for(size_t k=0; k<pvars.size(); k++)
-            pvars[k]->advance(grd, dtStep);
+            if(pvars[k]->vt==VT::ygas)
+                pvars[k]->advance(grd, dtStep, *brxr, *enth, thrm.P);
+            else
+                pvars[k]->advance(grd, dtStep);
 
         time += dtStep;
 
@@ -284,7 +291,7 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     int j=0;
     ofile << setw(15) << "00" << j++ << "_x";
     for(size_t i=0; i<pvars.size(); i++) {
-        if(pvars[i]->name != "ymass")
+        if(pvars[i]->vt != VT::ygas)
             ofile << setw(13) << "00" << j++ << "_" << pvars[i]->name;
         else
             for(size_t k=0; k<thrm.gas->nSpecies(); k++)
@@ -297,7 +304,7 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     for(size_t i=0; i<grd.ngrd; i++) {
         ofile << endl << setw(19) << grd.xpos[i];
         for(size_t j=0; j<pvars.size(); j++) {
-            if(pvars[j]->name != "ymass")
+            if(pvars[j]->vt != VT::ygas)
                 ofile << setw(19) << pvars[j]->getData(grd.I[i]);
             else
                 for(size_t k=0; k<thrm.gas->nSpecies(); k++)
