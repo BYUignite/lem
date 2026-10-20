@@ -10,7 +10,8 @@ target_sources(lem.x PRIVATE main.cc
                              Thermo.cc
                              Variable_scal.cc
                              Variable_ygas.cc
-                             Variable_enth.cc)
+                             Variable_enth.cc
+                             batchReactor.cc)
 
 set_property(TARGET lem.x PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)  # adds LC_RPATH to executable
 
