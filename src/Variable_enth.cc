@@ -218,7 +218,7 @@ void Variable_enth::setRateTrn(const Grid &grd,
 // Advance one Explicit Euler step of size dt
 // @param dt timestep size
 
-void Variable_enth::advance(const Grid &grd, double dt) {
+void Variable_enth::advanceTrn(const Grid &grd, double dt) {
     for(size_t i=0; i<data.size(); i++)
         data[grd.I[i]] += dt * rateTrn[i];
 }

@@ -25,7 +25,7 @@ class Variable_scal : public Variable {
     //////////////////// MEMBER FUNCTIONS /////////////////
 
         virtual void   setRateTrn(const Grid &grd) override ;
-        virtual void   advance(const Grid &grd, double dt) override ;
+        virtual void   advanceTrn(const Grid &grd, double dt) override ;
         virtual double getData(   const size_t i) const override { return data[i];    };
         virtual double getRateTrn(const size_t i) const override { return rateTrn[i]; };
 

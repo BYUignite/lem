@@ -251,12 +251,19 @@ vector<vector<double>> Variable_ygas::setRateTrn(const Grid &grd,
 // Advance one Explicit Euler step of size dt
 // @param dt timestep size
 
-void Variable_ygas::advance(const Grid &grd, double dt,
-                            batchReactor &brxr, Variable &h, double P) {
+void Variable_ygas::advanceTrn(const Grid &grd, double dt) {
 
-    for(size_t i=0; i<data.size(); i++) {
+    for(size_t i=0; i<data.size(); i++)
         for(size_t k=0; k<nsp; k++)
             data[grd.I[i]][k] += dt * rateTrn[i][k];
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Advance one Explicit Euler step of size dt
+// @param dt timestep size
+void Variable_ygas::advanceRxn(const Grid &grd, double dt,
+                               batchReactor &brxr, Variable &h, double P) {
+
+    for(size_t i=0; i<data.size(); i++)
         brxr.react(h.getData(grd.I[i]), P, data[grd.I[i]], dt);
-    }
 }

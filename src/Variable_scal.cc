@@ -108,7 +108,7 @@ void Variable_scal::setRateTrn(const Grid &grd) {
 // Advance one Explicit Euler step of size dt
 // @param dt timestep size
 
-void Variable_scal::advance(const Grid &grd, double dt) {
+void Variable_scal::advanceTrn(const Grid &grd, double dt) {
     for(size_t i=0; i<data.size(); i++)
         data[grd.I[i]] += dt * rateTrn[i];
 }

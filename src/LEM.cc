@@ -1,6 +1,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <iostream>
 #include <iomanip>
@@ -237,6 +238,8 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
     static double tNextWrite = dtWrite;
     bool doWrite = false;
 
+    vector<double> rho_old, rho_new;
+
     while (time < tAdvanceTo) {
         dtStep = dtStepNominal;
 
@@ -247,15 +250,26 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
+        //---------------
+
+        rho_old = set_rho_field();
+
         scal->setRateTrn(grd);
         auto jflux = ygas->setRateTrn(grd, *enth, thrm);
         enth->setRateTrn(grd, *ygas, jflux, thrm);
-
         for(size_t k=0; k<pvars.size(); k++)
-            if(pvars[k]->vt==VT::ygas)
-                pvars[k]->advance(grd, dtStep, *brxr, *enth, thrm.P);
-            else
-                pvars[k]->advance(grd, dtStep);
+            pvars[k]->advanceTrn(grd, dtStep);
+        rho_new = set_rho_field();
+        update_grid(rho_old, rho_new);
+
+        //---------------
+
+        rho_old = rho_new;
+        ygas->advanceRxn(grd, dtStep, *brxr, *enth, thrm.P);
+        rho_new = set_rho_field();
+        update_grid(rho_old, rho_new);
+
+        //---------------
 
         time += dtStep;
 
@@ -264,6 +278,35 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = false;
         }
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// Set density field
+////////////////////////////////////////////////////////////////////////////////
+
+vector<double> LEM::set_rho_field() {
+
+    vector<double> rho(grd.ngrd);
+    for(size_t i=0; i<grd.ngrd; i++) {
+        thrm.gas->setMassFractions_NoNorm(ygas->getDataPtr(grd.I[i]));
+        thrm.gas->setState_HP(enth->getData(grd.I[i]), thrm.P);
+        rho[i] = thrm.gas->density();
+    }
+    return rho;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// Update grid cell sizes to preserve mass: 
+/// rho*dx = const --> dx_new = rho_old*dx_old/rho_new
+////////////////////////////////////////////////////////////////////////////////
+
+void LEM::update_grid(const vector<double> rho_old, const vector<double> rho_new) {
+
+    for(size_t i=0; i<grd.ngrd; i++) {
+        grd.dx[i] *= rho_old[i]/rho_new[i];
+        grd.xpos[i] = (i==0 ? 0.5*grd.dx[0] : grd.xpos[i-1] + 0.5*(grd.dx[i-1]+grd.dx[i]));
+    }
+    grd.Ldomain = grd.xpos.back() + 0.5*grd.dx.back();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

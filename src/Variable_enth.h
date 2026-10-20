@@ -36,7 +36,7 @@ class Variable_enth : public Variable {
                                   const Variable &y,
                                   const std::vector<std::vector<double>> &jflx,
                                   Thermo &thrm) override;
-        virtual void   advance(   const Grid &grd, double dt) override;
+        virtual void   advanceTrn(const Grid &grd, double dt) override;
         virtual double getData(const size_t i) const override { return data[i]; };
         virtual double getRateTrn(const size_t i) const override { return rateTrn[i]; };
 
