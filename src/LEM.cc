@@ -250,7 +250,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
             doWrite = true;
         }
 
-        //---------------
+        //--------------- diffusive transport
 
         rho_old = set_rho_field();
 
@@ -262,12 +262,16 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         rho_new = set_rho_field();
         update_grid(rho_old, rho_new);
 
-        //---------------
+        //--------------- reaction
 
         rho_old = rho_new;
         ygas->advanceRxn(grd, dtStep, *brxr, *enth, thrm.P);
         rho_new = set_rho_field();
         update_grid(rho_old, rho_new);
+
+        //--------------- reset grid to uniform
+
+        regularize_grid();
 
         //---------------
 
@@ -279,6 +283,27 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         }
     }
 }
+
+////////////////////////////////////////////////////////////////////////////////
+/// Make the grid uniform
+/// Interpolate variables to uniform grid conserving mass
+////////////////////////////////////////////////////////////////////////////////
+
+void LEM::regularize_grid() {
+
+    //--------------- uniform grid
+
+    vector<double> xposU(grd.ngrd);
+    double dxU = grd.Ldomain / grd.ngrd;
+    xposU[0] = 0.5*dxU;
+    for(size_t i=1; i<ngrd; i++)
+        xposU[i] = xposU[i-1] + dxU;
+
+    //--------------- interpolate variables
+
+
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////
 /// Set density field
