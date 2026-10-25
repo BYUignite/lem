@@ -1,0 +1,259 @@
+---
+title: Test
+code: python
+format: { html: { theme: ~/.custom.scss } }
+execute: { echo: true }
+---
+
+## Boilerplate
+
+```{python}
+
+import numpy as np
+import cantera as ct
+from scipy.interpolate import interp1d
+import matplotlib.pyplot as plt
+
+gas = ct.Solution('gri30.yaml')
+P = 101325.0
+
+
+```
+
+
+## Regrid functions
+
+
+```{python}
+
+def project_ρ(xfs, xft, ρs):
+    ''' 
+    project from source grid to target grid
+    find density, which is needed to project other quantities
+    source: i    |  *  |        *        |     *     |   *   |
+                 ---------------------------------------------
+    target: j    |     *    |     *    |     *    |     *    |
+
+    loop over j cells
+        loop over i cell faces starting from last point (ifp: i face previous)
+            if iface is before else after east face of cell j.
+    '''
+
+    ns  = len(xfs) - 1
+    nt = len(xft) - 1
+    ifp = 0
+    ρt = np.zeros(nt)
+
+    for j in range(nt) :              # loop cells j on target grid
+        for i in range(ifp+1, ns+1) :  # loop faces i on source grid
+            if xfs[i] <= xft[j+1] :
+                ρt[j] += ρs[i-1]*(xfs[i]   - np.max([xfs[i-1], xft[j]]))
+            else:
+                ρt[j] += ρs[i-1]*(xft[j+1] - np.max([xfs[i-1], xft[j]]))
+                ifp = i-1
+                break
+        ρt[j] /= (xft[j+1]-xft[j])
+
+    return ρt
+
+###############################################################################
+
+def project_φ(xfs, xft, ρs, ρt, φ):
+    ''' 
+    project from source grid to target grid
+    find variable φ, as stuff/mass, e.g., h, y, etc.
+    '''
+
+    ns = len(xfs) - 1
+    nt = len(xft) - 1
+    ifp = 0
+    φt = np.zeros(nt)
+
+    for j in range(nt) :              # loop cells j on target grid
+        for i in range(ifp+1, ns+1) :  # loop faces i on source grid
+            if xfs[i] <= xft[j+1] :
+                d1 = xfs[i]-xfs[i-1]
+                d2 = xfs[i]-xft[j];
+                φt[j] += ρs[i-1]*φ[i-1]*(xfs[i]   - np.max([xfs[i-1], xft[j]]))
+            else:
+                φt[j] += ρs[i-1]*φ[i-1]*(xft[j+1] - np.max([xfs[i-1], xft[j]]))
+                ifp = i-1
+                break
+        φt[j] /= ρt[j]*(xft[j+1]-xft[j])
+    return φt
+
+###############################################################################
+
+def regrid(xf, P, ρ, h, y):
+
+    #--------- set uniform grid
+
+    n = len(ρ)
+    L = xf[-1]
+    dxu = np.full(n, L/n)
+    xfu = dxu.copy(); xfu = np.insert(xfu, 0, 0.0)
+    xfu = np.cumsum(xfu)
+
+    #--------- internal energy
+   
+    u = np.zeros(n)
+    for i in range(n):
+        gas.HPY = h[i], P, y[i,:]
+        u[i] = gas.int_energy_mass
+
+    #--------- project to uniform grid conserving mass, energy, and species
+
+    ρu = project_ρ(xf, xfu, ρ)
+    uu = project_φ(xf, xfu, ρ, ρu, u)
+    yu = np.zeros((n, gas.n_species))
+    for k in range(gas.n_species):
+        yu[:,k] = project_φ(xf, xfu, ρ, ρu, y[:,k])
+
+    #--------- isentropic expansion/contraction back to P
+
+    dxe = np.zeros(n)
+    ρe = np.zeros(n)
+    he = np.zeros(n)
+    ue = np.zeros(n)
+    ye = yu.copy()
+    Te = np.zeros(n)
+    for i in range(n):
+        gas.UVY = uu[i], 1.0/ρu[i], yu[i,:]
+        gas.SPY = gas.entropy_mass, P, yu[i,:]
+        ρe[i]   = gas.density
+        he[i]   = gas.enthalpy_mass
+        ue[i]   = gas.int_energy_mass
+        Te[i]   = gas.T
+        dxe[i]  = dxu[i]*ρu[i]/ρe[i]
+
+    xfe = dxe.copy(); xfe = np.insert(xfe, 0, 0.0); xfe = np.cumsum(xfe)
+
+    return xfe, ρe, he, ue, Te, ye
+
+```
+
+## Initial and uniform grid
+
+
+```{python}
+
+L = 1.0
+n = 4
+
+##################
+
+dxu = np.full(n, L/n)
+xfu = dxu.copy(); xfu = np.insert(xfu, 0, 0.0)
+xfu = np.cumsum(xfu)
+xu  = 0.5*(xfu[1:] + xfu[:-1])
+
+##################
+
+dxi = np.array([-x**2+2 for x in np.linspace(-1,1,n)])
+dxi = dxi/np.sum(dxi)*L
+xfi = dxi.copy(); xfi = np.insert(xfi, 0, 0.0)
+xfi = np.cumsum(xfi)
+xi  = 0.5*(xfi[1:] + xfi[:-1])
+
+##################
+
+plt.plot(xfi, np.ones(n+1),  '+-', color='tab:blue')
+plt.plot(xi,  np.ones(n),    'o',  color='tab:blue')
+plt.plot(xfu, np.zeros(n+1), '+-', color='tab:orange')
+plt.plot(xu,  np.zeros(n),   'o',  color='tab:orange')
+plt.ylim([-4,5])
+
+```
+## Gas state
+
+
+```{python}
+
+ρi = np.zeros(n)
+hi = np.zeros(n)
+ui = np.zeros(n)
+yi = np.zeros((n, gas.n_species))
+Ti = np.zeros(n)
+
+gas.TPX = 300, 101325, "N2:1"
+ρi[0] = gas.density
+ui[0] = gas.int_energy_mass
+yi[0,:] = gas.Y
+hi[0] = gas.enthalpy_mass
+Ti[0] = gas.T
+
+gas.TPX = 600, 101325, "N2:2, CO2:1"
+ρi[1] = gas.density
+ui[1] = gas.int_energy_mass
+yi[1,:] = gas.Y
+hi[1] = gas.enthalpy_mass
+Ti[1] = gas.T
+
+gas.TPX = 1200, 101325, "N2:1, CO2:2"
+ρi[2] = gas.density
+ui[2] = gas.int_energy_mass
+yi[2,:] = gas.Y
+hi[2] = gas.enthalpy_mass
+Ti[2] = gas.T
+
+gas.TPX = 1800, 101325, "CO2:1"
+ρi[3] = gas.density
+ui[3] = gas.int_energy_mass
+yi[3,:] = gas.Y
+hi[3] = gas.enthalpy_mass
+Ti[3] = gas.T
+
+```
+
+
+## Regrid
+
+```{python}
+
+xfe, ρe, he, ue, Te, ye = regrid(xfi, P, ρi, hi, yi)
+Δ = xfe[-1]/n
+while np.max(np.abs(xfe[1:]-xfe[:-1]-Δ)/Δ) > 1E-4:
+    xfe, ρe, he, ue, Te, ye = regrid(xfe, P, ρe, he, ye)
+    Δ = xfe[-1]/n
+
+xe  = 0.5*(xfe[1:] + xfe[:-1])
+
+plt.plot(xfi,  np.ones(n+1),  '+-', color='tab:blue')
+plt.plot(xi,   np.ones(n),    'o',  color='tab:blue')
+plt.plot(xfe,  np.zeros(n+1), '+-', color='tab:orange')
+plt.plot(xe,   np.zeros(n),   'o',  color='tab:orange')
+plt.ylim([-4,5])
+
+#------------ % nonuniform error worst offender
+
+Δ = xfe[-1]/n
+print(np.max(np.abs(xfe[1:]-xfe[:-1]-Δ)/Δ))
+
+
+```
+
+```{python}
+
+fig, ax = plt.subplots(2,1, figsize=(6,8))
+ax[0].plot(xi, Ti, '-o')
+ax[0].plot(xe, Te, '-x')
+
+ax[1].plot(xi, ρi, '-o')
+ax[1].plot(xe, ρe, '-x')
+
+```
+## Verify
+
+
+Flushed a bug in the project functions when a target cell is fully enclosed in a source cell (not just equal faces).
+
+```{python}
+
+dxe = xfe[1:]-xfe[:-1]
+
+mi = np.sum(ρi*dxi)
+me = np.sum(ρe*dxe)
+
+print((me-mi)/mi)
+
+```
