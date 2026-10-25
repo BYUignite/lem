@@ -38,16 +38,19 @@ class Variable_ygas : public Variable {
 
         virtual std::vector<std::vector<double>> setRateTrn(const Grid &grd, const Variable &h, Thermo &thrm) override;
         virtual void advanceTrn( const Grid &grd, double dt) override;
-        virtual void advanceRxn(  const Grid &grd, double dt, batchReactor &brxr, Variable &h, double P) override;
-        virtual double getData(   const size_t igrd, const size_t ivar) const override { 
+        virtual void advanceRxn( const Grid &grd, double dt, batchReactor &brxr, Variable &h, double P) override;
+        virtual double getData(  const size_t igrd, const size_t ivar) const override { 
             return data[igrd][ivar]; 
-        };
+        }
+        virtual void setData(  const size_t igrd, const size_t ivar, const double value) override { 
+            data[igrd][ivar] = value; 
+        }
         virtual const double* getDataPtr(const size_t igrd) const override {
             return data[igrd].data();
-        };
+        }
         virtual double getRateTrn(const size_t igrd, const size_t ivar) const override {
             return rateTrn[igrd][ivar];
-        };
+        }
 
     private: 
 

@@ -33,7 +33,7 @@ class Grid {
             xpos[0] = dx[0]*0.5;
             for(size_t i=1; i<ngrd; i++) {
                 I[i] = i;
-                xpos[i] = xpos[i-1] + dx[0];
+                xpos[i] = (i==0 ? 0.5*dx[0] : xpos[i-1] + 0.5*(dx[i-1]+dx[i]));
             }
         }
 };

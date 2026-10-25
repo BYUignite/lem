@@ -19,6 +19,10 @@
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
+
+void regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable &y);
+
+////////////////////////////////////////////////////////////////////////////////
 // Constructor
 // @param _Ldomain    domain size (m)
 // @param _Li         integral length, largest eddy size (m)
@@ -271,7 +275,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
 
         //--------------- reset grid to uniform
 
-        regularize_grid();
+        regrid(thrm, grd, rho_new, *enth, *ygas);
 
         //---------------
 
@@ -283,27 +287,6 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         }
     }
 }
-
-////////////////////////////////////////////////////////////////////////////////
-/// Make the grid uniform
-/// Interpolate variables to uniform grid conserving mass
-////////////////////////////////////////////////////////////////////////////////
-
-void LEM::regularize_grid() {
-
-    //--------------- uniform grid
-
-    vector<double> xposU(grd.ngrd);
-    double dxU = grd.Ldomain / grd.ngrd;
-    xposU[0] = 0.5*dxU;
-    for(size_t i=1; i<ngrd; i++)
-        xposU[i] = xposU[i-1] + dxU;
-
-    //--------------- interpolate variables
-
-
-}
-
 
 ////////////////////////////////////////////////////////////////////////////////
 /// Set density field

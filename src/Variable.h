@@ -42,6 +42,8 @@ class Variable {
         virtual void   advanceRxn( const Grid &grd, double dt, batchReactor &brxr, Variable &h, double P) {}
         virtual double getData(const size_t i) const { return 0; }
         virtual double getData(const size_t igrd, const size_t ivar) const { return 0; }
+        virtual void   setData(const size_t igrd, const size_t ivar, const double value) {};
+        virtual void   setData(const size_t igrd, const double value) {};
         virtual const double* getDataPtr(const size_t igrd) const { return nullptr; }
         virtual double getRateTrn(const size_t i) const { return 0; }
         virtual double getRateTrn(const size_t igrd, const size_t ivar) const { return 0; }

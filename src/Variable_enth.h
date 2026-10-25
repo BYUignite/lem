@@ -37,8 +37,9 @@ class Variable_enth : public Variable {
                                   const std::vector<std::vector<double>> &jflx,
                                   Thermo &thrm) override;
         virtual void   advanceTrn(const Grid &grd, double dt) override;
-        virtual double getData(const size_t i) const override { return data[i]; };
-        virtual double getRateTrn(const size_t i) const override { return rateTrn[i]; };
+        virtual double getData(const size_t i) const override { return data[i]; }
+        virtual void   setData(const size_t i, const double value) override { data[i] = value; }
+        virtual double getRateTrn(const size_t i) const override { return rateTrn[i]; }
 
     private: 
         std::vector<double> getFluxes(const Grid &grd,
