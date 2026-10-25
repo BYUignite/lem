@@ -1,5 +1,6 @@
 
 #include <algorithm>      // max
+#include <cmath>          // abs
 #include "Thermo.h"
 #include "Variable.h"
 
@@ -88,11 +89,7 @@ void set_y_from_yk(Variable &y, const vector<double> &yk, size_t k) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void regrid(Thermo &thrm,
-            Grid &grd,
-            vector<double> &ρ,
-            Variable &h,
-            Variable &y) {
+double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable &y) {
 
     //--------------- set grid faces and uniform faces
 
@@ -138,4 +135,15 @@ void regrid(Thermo &thrm,
         grd.xpos[i] = (i==0 ? 0.5*grd.dx[0] : grd.xpos[i-1] + 0.5*(grd.dx[i-1]+grd.dx[i]));
     }
     grd.Ldomain = grd.xpos.back() + 0.5*grd.dx.back();
+
+    //--------------- find degree of nonuniformity
+
+    dxu = grd.Ldomain / grd.ngrd;
+    double err = 0.0;
+    double maxerr = 0.0;
+    for(size_t i=0; i<grd.ngrd; i++) {
+        err = abs(grd.dx[i] - dxu)/dxu;
+        if(maxerr > err) maxerr = err;
+    }
+    return maxerr;
 }

@@ -20,7 +20,7 @@ using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable &y);
+double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable &y);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Constructor
@@ -275,7 +275,9 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
 
         //--------------- reset grid to uniform
 
-        regrid(thrm, grd, rho_new, *enth, *ygas);
+        for(size_t iter=0; iter <= 10; iter++)
+            if(regrid(thrm, grd, rho_new, *enth, *ygas) <= 1E-5)
+                break;
 
         //---------------
 
