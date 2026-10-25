@@ -275,9 +275,13 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
 
         //--------------- reset grid to uniform
 
-        for(size_t iter=0; iter <= 10; iter++)
+        const int maxit = 10;
+        for(size_t iter=0; iter <= maxit; iter++) {
             if(regrid(thrm, grd, rho_new, *enth, *ygas) <= 1E-5)
                 break;
+            if(iter==10)
+                cout << endl << "WARNING: no convergence in " << maxit << "iterations" << endl;
+        }
 
         //---------------
 
