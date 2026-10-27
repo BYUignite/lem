@@ -15,7 +15,9 @@ if ! docker info >/dev/null 2>&1; then
     exit 1
 fi
 
-docker build --build-arg "BUILD_JOBS=$build_jobs" -t "$image" "$docker_dir"
+docker build --build-arg "BUILD_JOBS=$build_jobs" \
+    -f "$docker_dir/Dockerfile" -t "$image" "$repo_dir"
+mkdir -p "$repo_dir/data"
 
 # Allocate a terminal only for interactive launches; support scripts and CI too.
 if [ -t 0 ] && [ -t 1 ]; then
@@ -27,6 +29,6 @@ fi
 exec docker run --rm "$terminal_flag" \
     --user "$(id -u):$(id -g)" \
     --env HOME=/tmp \
-    --env "BUILD_JOBS=$build_jobs" \
-    --mount "type=bind,source=$repo_dir,target=/app/lem" \
+    --mount "type=bind,source=$repo_dir/input,target=/app/lem/input,readonly" \
+    --mount "type=bind,source=$repo_dir/data,target=/app/lem/data" \
     "$image" "$@"
