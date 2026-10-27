@@ -1,6 +1,15 @@
+# syntax=docker/dockerfile:1
 # Build the image:
 #     Start Docker, then run these commands from the docker directory:
-#     docker build -t lem_img -f Dockerfile ..
+#     docker build -t lem_img .
+#
+# While the repository is private, authenticate with GitHub CLI on the host:
+#     gh auth login
+#     GITHUB_TOKEN="$(gh auth token)" docker build \
+#         --secret id=github_token,env=GITHUB_TOKEN -t lem_img .
+# The token is available only during the clone and is not stored in the image.
+# A token with read access may also be supplied from an existing environment:
+#     docker build --secret id=github_token,env=GITHUB_TOKEN -t lem_img .
 #
 # Create and run a container:
 #     docker run --name lem_container -v /path/to/lem/docker:/home --hostname docker -it lem_img
@@ -27,8 +36,9 @@
 # to data/caseName; an existing case directory is replaced when its name is reused.
 # View and plot results on the host. Run exit to leave the container.
 #
-# Source is copied from the local checkout because LEM requires GitHub
-# authentication. Rebuild the image after changing the source.
+# Source is cloned from master. To use a release tag later, replace master in
+# the clone command below with the tag (for example, v1.0).
+# To fetch newer source, rebuild with --no-cache and supply the secret if private.
 #
 #################################################################################
 
@@ -70,11 +80,13 @@ WORKDIR /app/
 
 ############## Build LEM
 
-# Copy the standalone code without embedding GitHub credentials in the image.
-COPY CMakeLists.txt /app/lem/CMakeLists.txt
-COPY src/ /app/lem/src/
-COPY input/ /app/lem/input/
-RUN cd lem \
+# The optional secret enables private clones; public clones need no secret.
+# Git reads the token through a temporary credential helper, not from the URL.
+RUN --mount=type=secret,id=github_token \
+    GIT_TERMINAL_PROMPT=0 git \
+    -c credential.helper='!f() { if [ "$1" = get ] && [ -f /run/secrets/github_token ]; then printf "%s\n" "username=x-access-token"; printf "password=%s\n" "$(cat /run/secrets/github_token)"; fi; }; f' \
+    clone https://github.com/BYUignite/lem.git -b master --depth=1 \
+&& cd lem \
 && mkdir -p data build \
 && cd build \
 && cmake .. -DCMAKE_FIND_LIBRARY_SUFFIXES=.so \
