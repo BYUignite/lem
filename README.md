@@ -1,10 +1,17 @@
 # Linear Eddy Model
 
-## Directory Structure
+## Build, run
 
-* `src/`: Contains the standalone LEM source code.
-* `input/`: Contains the simulation settings in `input.yaml`.
-* `build/`: Created when compiling the code; Docker builds compile inside the image.
-* `run/`: Contains the compiled `lem.x` executable. Run simulations from this directory.
-* `data/`: Contains simulation output in a subfolder for each case name.
-* `docker/`: Contains the Dockerfile and a shell script to easily use LEM with Docker. See [Using LEM with Docker](docker/README.md) for instructions.
+Requires CMake 3.30 or newer, a C++17 compiler, Cantera, and yaml-cpp.
+
+- `mkdir build`
+- `cd build`
+- `cmake ..`
+- `make`
+- `make install`
+- `cd ../run`
+- `./lem.x caseName`
+
+The user parameters are read from `../input/input.yaml`. Simulation results are
+written to `../data/caseName/`; an existing case directory is replaced when its
+name is reused.

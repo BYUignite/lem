@@ -1,4 +1,3 @@
-# Only standalone LEM sources and default input enter the image.
 *
 !CMakeLists.txt
 !src/
