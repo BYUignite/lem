@@ -1,82 +1,68 @@
-# LEM with Docker
+# Using LEM with Docker
 
-This follows the dependency-image and mounted-checkout workflow in
-[BYUignite/hips](https://github.com/BYUignite/hips/tree/master/docker) and
-[BYUignite/ignis](https://github.com/BYUignite/ignis/tree/master/docker).
-It builds the standalone LEM code in this repository, including its chemistry
-dependencies.
+## Quick Start
 
-## Start
+1. Install [Docker](https://www.docker.com/get-started/) and make sure it is up and running.
+2. Clone [LEM](https://github.com/BYUignite/lem) to the desired host folder.
+3. Navigate to `path_to_lem/lem/docker/`.
+4. Run `./launch_lem.sh`, which will:
+   - Build the Docker dependency image if it has not been built yet or the Dockerfile has changed.
+   - Configure and incrementally build LEM.
+   - Open a shell in the container's `run/` directory, ready to run the executable.
+5. Inside the container, run `./lem.x docker_example` to verify the setup. The code reads `input/input.yaml`, and data is kept on the host in `lem/data/docker_example/`. Choose a new case name to retain earlier results; LEM replaces the output directory when a name is reused.
+6. View and analyze results on the host. The container includes the C++ build dependencies but does not include Python plotting or analysis packages.
+7. Run `exit` to close the container.
 
-Install Docker Desktop (macOS/Windows) or Docker Engine (Linux), and start it.
-From the repository root:
+## How It Works
 
-```sh
-./docker/launch_lem.sh
-```
+**Docker Setup:**
 
-The launcher also works from another directory. On the first launch Docker builds
-an Alpine 3.22 image with CMake, a C++17 compiler, yaml-cpp 0.8.0, and Cantera 3.1.0.
-Cantera builds its compatible bundled SUNDIALS dependency. Subsequent launches use
-Docker's layer cache. The image supports native ARM64 and AMD64 builds without
-forcing emulation.
+- The `launch_lem.sh` script initializes the Docker setup and can be used to enter the container at any time. It also works from the repository root as `./docker/launch_lem.sh`, or by its path from another directory.
+- The container provides the complete build environment for standalone LEM: Alpine 3.22, CMake, a C++17 compiler, yaml-cpp 0.8.0, and Cantera 3.1.0 with its compatible bundled SUNDIALS dependency.
+- Builds use the host's native ARM64 or AMD64 architecture without forcing emulation.
 
-The checkout is mounted at `/app/lem`. Each launch configures and incrementally
-builds LEM in `build/docker/`, installs `run/lem.x`, and opens a shell in `run/`.
-This keeps the CMake cache separate from native builds. Run a case there:
+**File Sharing & Workflow:**
 
-```sh
-./lem.x docker_example
-exit
-```
+- All LEM files, including source, input, and output, are shared between the host and container through a bind mount at `/app/lem`.
+- Source and input changes on the host are immediately visible in the container.
+- Data processing and analysis should be done on the host.
+- The container runs as your host UID/GID so generated files remain owned by you on Linux. It is removed when you exit; files in the mounted checkout persist.
+- Avoid simultaneous builds or runs using the same case name in the same checkout.
 
-The Docker build selects Cantera's shared library explicitly, so the existing
-LEM CMake files do not need changes to link Cantera's dependencies.
+**Building & Rebuilding:**
 
-The executable reads `input/input.yaml`; results persist on the host under
-`data/docker_example/`. LEM replaces the output directory when a case name is
-reused, so choose a new name when retaining earlier results. Source and input
-edits on the host are immediately visible inside the container.
+- LEM configures and incrementally builds on every launch through `launch_lem.sh`; unchanged source files do not need recompilation.
+- Docker reuses cached dependency layers. If the Dockerfile is modified, running `launch_lem.sh` updates the image with those changes.
+- Docker builds use `build/docker/` to keep their CMake cache separate from native builds, and install the executable to `run/lem.x`.
+- The build explicitly selects Cantera's shared library so LEM's existing CMake files can link its dependencies without modification.
+- **When source code is modified:** Relaunch the container, or run these commands from its `run/` directory:
 
-## Run commands directly
+  ```sh
+  cmake --build ../build/docker --parallel 2
+  cmake --install ../build/docker
+  ```
 
-```sh
-./docker/launch_lem.sh ./lem.x docker_example
-./docker/launch_lem.sh sh -c 'pwd && ls -l ./lem.x'
-```
+- For a clean LEM build, remove `build/docker/` and launch again. To rebuild the dependency image without cached layers, run `docker build --no-cache -t lem_img docker` from the repository root.
+- The Docker build context is limited to `docker/`; simulation data and local OpenFOAM experiments are not copied into the image.
 
-Commands run from `/app/lem/run` after the build. To rebuild without leaving an
-interactive shell:
+**Optional Commands & Settings:**
 
-```sh
-cmake --build ../build/docker --parallel 2
-cmake --install ../build/docker
-```
+- To run a command directly from the repository root:
 
-The launcher runs as your host UID/GID so generated files remain owned by you on
-Linux, and removes the container when the command exits. No fixed container name
-is reserved. Avoid simultaneous builds or runs using the same case name in the
-same checkout.
+  ```sh
+  ./docker/launch_lem.sh ./lem.x docker_example
+  ```
 
-## Options and manual launch
+- `BUILD_JOBS` controls image and LEM build parallelism (default 2). `LEM_DOCKER_IMAGE` changes the local image tag (default `lem_img`):
 
-`BUILD_JOBS` controls image and LEM build parallelism (default 2).
-`LEM_DOCKER_IMAGE` changes the local image tag (default `lem_img`). For example:
+  ```sh
+  BUILD_JOBS=4 LEM_DOCKER_IMAGE=lem_dev ./docker/launch_lem.sh
+  ```
 
-```sh
-BUILD_JOBS=4 LEM_DOCKER_IMAGE=lem_dev ./docker/launch_lem.sh
-```
+- Equivalent manual commands, from the repository root:
 
-Equivalent manual commands, from the repository root:
-
-```sh
-docker build -t lem_img docker
-docker run --rm -it --user "$(id -u):$(id -g)" --env HOME=/tmp \
-  --mount "type=bind,source=$(pwd),target=/app/lem" lem_img
-```
-
-For a clean container build, remove `build/docker/` and launch again. To rebuild
-the dependency image without cached layers, run
-`docker build --no-cache -t lem_img docker`. The Docker build context is limited
-to `docker/`; simulation data and the local OpenFOAM experiments are not copied
-into the image.
+  ```sh
+  docker build -t lem_img docker
+  docker run --rm -it --user "$(id -u):$(id -g)" --env HOME=/tmp \
+    --mount "type=bind,source=$(pwd),target=/app/lem" lem_img
+  ```
