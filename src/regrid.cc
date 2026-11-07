@@ -143,7 +143,7 @@ double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable
     double maxerr = 0.0;
     for(size_t i=0; i<grd.ngrd; i++) {
         err = abs(grd.dx[i] - dxu)/dxu;
-        if(maxerr > err) maxerr = err;
+        if(err > maxerr) maxerr = err;
     }
     return maxerr;
 }

@@ -1,20 +1,23 @@
 Ldomain:  0.01       # domain length (m)
 Li:       0.01       # integral scale (m)
-k:        1.0        # turbulent kinetic energy (m2/s2)
+k:        0.5        # turbulent kinetic energy (m2/s2)
 nu:       1.5E-5     # kinematic viscosity (m2/s)
-tRun:     0.1        # run time (s)
+tRun:     0.05        # run time (s)
 N_eta:    10.76      # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
 C_lambda: 15         # tuned model parameter ibid.
-dtFactor: 0.5        # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
+dtFactor: 0.01        # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
 dtWrite:  0.001      # time between output file
 
 thermo: 
     mech: "gri30.yaml"    # cantera mechanism
     P:    101325          # system pressure (Pa)
     T0:   300
-    X0:   "O2:1, N2:7.52"
+    X0:   "O2:2, N2:7.52"
     T1:   300
     X1:   "CH4:1"
+IC:
+    tanh_width: 0.001
+    xc_mixf: 0.5     # fraction of Ldomain 
 
 Vars:
     scal:

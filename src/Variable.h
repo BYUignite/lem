@@ -45,6 +45,7 @@ class Variable {
         virtual void   setData(const size_t igrd, const size_t ivar, const double value) {};
         virtual void   setData(const size_t igrd, const double value) {};
         virtual const double* getDataPtr(const size_t igrd) const { return nullptr; }
+        virtual double* getDataPtr(const size_t igrd) { return nullptr; }
         virtual double getRateTrn(const size_t i) const { return 0; }
         virtual double getRateTrn(const size_t igrd, const size_t ivar) const { return 0; }
 

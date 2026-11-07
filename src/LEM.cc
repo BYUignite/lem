@@ -92,6 +92,11 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     //-----------
 
     brxr = make_shared<batchReactor>(thrm.gas, thrm.kin);
+
+    //-----------
+
+    initialize_vars_reaction();
+
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -217,6 +222,9 @@ void LEM::solve(const double tRun, const double dtWrite) {
 
     while(tnextEE <= tRun) {
 
+        if(neddies % 5 == 0)
+            cout << endl << "neddies, tnextEE, tRun: " << neddies << " " << tnextEE << " " << tRun;
+
         advanceTransportEquations(tnextEE, dtWrite);
         auto [iStartEddy, nEddy] = sampleEddyLocationSize();
         tripletMap(iStartEddy, nEddy, grd.I);
@@ -245,6 +253,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
     vector<double> rho_old, rho_new;
 
     while (time < tAdvanceTo) {
+
         dtStep = dtStepNominal;
 
         if(time+dtStep > tAdvanceTo) dtStep = tAdvanceTo - time;
@@ -302,11 +311,38 @@ vector<double> LEM::set_rho_field() {
 
     vector<double> rho(grd.ngrd);
     for(size_t i=0; i<grd.ngrd; i++) {
-        thrm.gas->setMassFractions_NoNorm(ygas->getDataPtr(grd.I[i]));
+        thrm.gas->setMassFractions_NoNorm(ygas->getDataPtr(grd.I[i])); 
         thrm.gas->setState_HP(enth->getData(grd.I[i]), thrm.P);
         rho[i] = thrm.gas->density();
     }
     return rho;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// Set temperature field
+////////////////////////////////////////////////////////////////////////////////
+
+vector<double> LEM::set_T_field() {
+
+    vector<double> T(grd.ngrd);
+    for(size_t i=0; i<grd.ngrd; i++) {
+        thrm.gas->setMassFractions_NoNorm(ygas->getDataPtr(grd.I[i])); 
+        thrm.gas->setState_HP(enth->getData(grd.I[i]), thrm.P);
+        T[i] = thrm.gas->temperature();
+    }
+    return T;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// Set mixture fraction field
+////////////////////////////////////////////////////////////////////////////////
+
+vector<double> LEM::set_mixf_field() {
+
+    vector<double> mixf(grd.ngrd);
+    for(size_t i=0; i<grd.ngrd; i++)
+        mixf[i] = thrm.getMixtureFraction(ygas->getDataPtr(grd.I[i]));
+    return mixf;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -343,10 +379,17 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     }
     //-----------------
 
+    vector<double> T    = set_T_field();
+    vector<double> mixf = set_mixf_field();
+
+    //-----------------
+
     ofile << "# time (s)  = " << time << endl;
     ofile << "#";
     int j=0;
     ofile << setw(15) << "00" << j++ << "_x";
+    ofile << setw(15) << "00" << j++ << "_mixf";
+    ofile << setw(15) << "00" << j++ << "_T";
     for(size_t i=0; i<pvars.size(); i++) {
         if(pvars[i]->vt != VT::ygas)
             ofile << setw(13) << "00" << j++ << "_" << pvars[i]->name;
@@ -360,6 +403,8 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
 
     for(size_t i=0; i<grd.ngrd; i++) {
         ofile << endl << setw(19) << grd.xpos[i];
+        ofile << setw(19) << mixf[i];
+        ofile << setw(19) << T[i];
         for(size_t j=0; j<pvars.size(); j++) {
             if(pvars[j]->vt != VT::ygas)
                 ofile << setw(19) << pvars[j]->getData(grd.I[i]);
@@ -372,4 +417,41 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
     //-----------------
 
     ofile.close();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// Initialize reacting variables
+/// Use adiabatic equilibrium
+////////////////////////////////////////////////////////////////////////////////
+
+void LEM::initialize_vars_reaction() {
+
+    //--------------- set mixture fraction field
+
+    YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
+
+    double tanh_width = inputFile["IC"]["tanh_width"].as<double>();
+    double xc_mixf    = inputFile["IC"]["xc_mixf"].as<double>();
+
+    vector<double> mixf(grd.ngrd, 0.0);
+    for(size_t i=0; i<grd.ngrd; i++)
+        //mixf[i] = grd.xpos[i]/grd.Ldomain;        // linear profile
+        mixf[i] = 0.5*(1.0+tanh(2.0/tanh_width*(grd.xpos[i]-xc_mixf*grd.Ldomain)));
+
+    //--------------- set enthalpy and species fields
+
+    vector<double> ymix(thrm.nsp);
+    double         hmix;
+    double         Tmix;     // not used
+
+    for(size_t i=0; i<grd.ngrd; i++) {
+
+        thrm.getMixingState(mixf[i], ymix, hmix, Tmix);
+        thrm.gas->setMassFractions(ymix.data());
+        thrm.gas->setState_HP(hmix, thrm.P);
+        thrm.gas->equilibrate("HP");
+
+        enth->setData(grd.I[i], hmix);
+        thrm.gas->getMassFractions(ygas->getDataPtr(grd.I[i])); // set the ygas data to the equilibrium state
+    }
 }

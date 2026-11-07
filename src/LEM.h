@@ -73,6 +73,9 @@ class LEM {
         void                       tripletMap(const size_t istart, const size_t ntm, std::vector<size_t> &I);
         void                       advanceTransportEquations(const double dtAdvance, const double dtWrite);
         std::vector<double>        set_rho_field();
+        std::vector<double>        set_T_field();
+        std::vector<double>        set_mixf_field();
         void                       update_grid(const std::vector<double> rho_old, const std::vector<double> rho_new);
         void                       regularize_grid();
+        void                       initialize_vars_reaction();
 };

@@ -48,6 +48,9 @@ class Variable_ygas : public Variable {
         virtual const double* getDataPtr(const size_t igrd) const override {
             return data[igrd].data();
         }
+        virtual double* getDataPtr(const size_t igrd) override {
+            return data[igrd].data();
+        }
         virtual double getRateTrn(const size_t igrd, const size_t ivar) const override {
             return rateTrn[igrd][ivar];
         }
