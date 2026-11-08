@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <fstream>
 #include <sstream>
+#include <string>
 
 #include "LEM.h"
 #include "Grid.h"
@@ -50,6 +51,7 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     //----------- set grd
 
     size_t ngrd = ceil(_Ldomain / (eta/6));
+    //size_t ngrd = ceil(_Ldomain / (eta/12));
     if(ngrd < 6) {
         cout << endl << "Error: LEM::LEM ngrd must be >= 6" << endl;
         exit(0);
@@ -88,6 +90,8 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
     //-----------
 
     Dref = _nu;
+
+    strang = true;     // reaction dominates so two half steps of diffusion doesn't affect the cost
 
     //-----------
 
@@ -202,10 +206,27 @@ double LEM::sampleEddyTime() {
 /// @param grd Grid object
 
 double LEM::get_dtmin() { 
-    auto min_iter= min_element(grd.dx.begin(), grd.dx.end());
-    return 0.5 * (*min_iter) * (*min_iter) / Dref; 
-}
 
+    vector<double> D(ygas->unityLe ? 1 : thrm.nsp+1);           // species diffusivities and thermal diffusivity
+    double dtmin = 1E100;
+    double dt, dx2;
+    for(size_t i=0; i<grd.ngrd; i++) {
+        thrm.gas->setMassFractions(ygas->getDataPtr(grd.I[i])); 
+        thrm.gas->setState_HP(enth->getData(grd.I[i]), thrm.P);
+        if(!ygas->unityLe)
+            thrm.trn->getMixDiffCoeffs(D.data());
+        D.back() = thrm.trn->thermalConductivity()/(thrm.gas->density()*thrm.gas->cp_mass());
+
+        dx2 = grd.dx[i]*grd.dx[i];
+        for(size_t k=0; k<D.size(); k++) {
+            dt = dx2/D[k];
+            if(dt < dtmin)
+                dtmin = dt;
+        }
+    }
+
+    return 0.5*dtmin;        
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Solve LEM system
@@ -256,7 +277,8 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
 
         dtStep = dtStepNominal;
 
-        if(time+dtStep > tAdvanceTo) dtStep = tAdvanceTo - time;
+        if(time+dtStep > tAdvanceTo) 
+            dtStep = tAdvanceTo - time;
         if(time+dtStep > tNextWrite) {
             dtStep = tNextWrite-time;
             tNextWrite += dtWrite;
@@ -271,7 +293,7 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         auto jflux = ygas->setRateTrn(grd, *enth, thrm);
         enth->setRateTrn(grd, *ygas, jflux, thrm);
         for(size_t k=0; k<pvars.size(); k++)
-            pvars[k]->advanceTrn(grd, dtStep);
+            pvars[k]->advanceTrn(grd, strang ? dtStep*0.5 : dtStep);
         rho_new = set_rho_field();
         update_grid(rho_old, rho_new);
 
@@ -281,6 +303,17 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
         ygas->advanceRxn(grd, dtStep, *brxr, *enth, thrm.P);
         rho_new = set_rho_field();
         update_grid(rho_old, rho_new);
+
+        if(strang) {
+            rho_old = rho_new;
+            scal->setRateTrn(grd);
+            jflux = ygas->setRateTrn(grd, *enth, thrm);
+            enth->setRateTrn(grd, *ygas, jflux, thrm);
+            for(size_t k=0; k<pvars.size(); k++)
+                pvars[k]->advanceTrn(grd, dtStep*0.5);
+            rho_new = set_rho_field();
+            update_grid(rho_old, rho_new);
+        }
 
         //--------------- reset grid to uniform
 
@@ -430,13 +463,31 @@ void LEM::initialize_vars_reaction() {
 
     YAML::Node inputFile = YAML::LoadFile("../input/input.yaml");
 
-    double tanh_width = inputFile["IC"]["tanh_width"].as<double>();
-    double xc_mixf    = inputFile["IC"]["xc_mixf"].as<double>();
+    string mixf_profile = inputFile["IC"]["mixf_profile"].as<string>();
+    double tanh_width;
+    double xc1_mixf;
+    double xc2_mixf;
+
+    if(mixf_profile == "tanh") {
+        tanh_width = inputFile["IC"]["tanh_width"].as<double>();
+        xc1_mixf   = inputFile["IC"]["xc1_mixf"].as<double>();
+    }
+    else if(mixf_profile == "block") {
+        tanh_width  = inputFile["IC"]["tanh_width"].as<double>();
+        xc1_mixf    = inputFile["IC"]["xc1_mixf"].as<double>();
+        xc2_mixf    = inputFile["IC"]["xc2_mixf"].as<double>();
+    }
 
     vector<double> mixf(grd.ngrd, 0.0);
-    for(size_t i=0; i<grd.ngrd; i++)
-        //mixf[i] = grd.xpos[i]/grd.Ldomain;        // linear profile
-        mixf[i] = 0.5*(1.0+tanh(2.0/tanh_width*(grd.xpos[i]-xc_mixf*grd.Ldomain)));
+    for(size_t i=0; i<grd.ngrd; i++) {
+        if(mixf_profile == "linear")
+            mixf[i] = grd.xpos[i]/grd.Ldomain;
+        else if (mixf_profile == "tanh")
+            mixf[i] = 0.5*(1.0+tanh(2.0/tanh_width*(grd.xpos[i]-xc1_mixf*grd.Ldomain)));
+        else if (mixf_profile == "block")
+            mixf[i] = 0.5*(1.0+tanh(2.0/tanh_width*(grd.xpos[i]-xc1_mixf*grd.Ldomain))) *
+                      0.5*(1.0+tanh(2.0/tanh_width*(xc2_mixf*grd.Ldomain-grd.xpos[i])));
+    }
 
     //--------------- set enthalpy and species fields
 

@@ -75,21 +75,23 @@ vector<double> project_φ(const vector<double> &xfs,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void set_yk_from_y(const Variable &y, vector<double> &yk, size_t k) {
+void set_yk_from_y(const Variable &y, vector<double> &yk, size_t k, const vector<size_t> &I) {
     for(size_t i=0; i<yk.size(); i++)
-        yk[i] = y.getData(i, k);
+        yk[i] = y.getData(I[i], k);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void set_y_from_yk(Variable &y, const vector<double> &yk, size_t k) {
+void set_y_from_yk(Variable &y, const vector<double> &yk, size_t k, const vector<size_t> &I) {
     for(size_t i=0; i<yk.size(); i++)
-        y.setData(i, k, yk[i]);
+        y.setData(I[i], k, yk[i]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable &y) {
+
+    const vector<size_t> &I = grd.I;
 
     //--------------- set grid faces and uniform faces
 
@@ -107,8 +109,8 @@ double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable
    
     vector<double> u(grd.ngrd);
     for(size_t i=0; i<grd.ngrd; i++) {
-        thrm.gas->setMassFractions(y.getDataPtr(i));
-        thrm.gas->setState_HP(h.getData(i), thrm.P);
+        thrm.gas->setMassFractions(y.getDataPtr(I[i]));
+        thrm.gas->setState_HP(h.getData(I[i]), thrm.P);
         u[i] = thrm.gas->intEnergy_mass();
     }
 
@@ -118,19 +120,19 @@ double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable
     u = project_φ(xf, xfu, ρ, ρu, u);
     vector<double> yk(grd.ngrd);
     for(size_t k=0; k<thrm.nsp; k++) {
-        set_yk_from_y(y, yk, k);
+        set_yk_from_y(y, yk, k, I);
         yk = project_φ(xf, xfu, ρ, ρu, yk);
-        set_y_from_yk(y, yk, k);
+        set_y_from_yk(y, yk, k, I);
     }
 
     //--------------- isentropic expansion/contraction back to P
 
     for(size_t i=0; i<grd.ngrd; i++) {
-        thrm.gas->setMassFractions(y.getDataPtr(i));
+        thrm.gas->setMassFractions(y.getDataPtr(I[i]));
         thrm.gas->setState_UV(u[i], 1.0/ρu[i]);
         thrm.gas->setState_SP(thrm.gas->entropy_mass(), thrm.P);
         ρ[i] = thrm.gas->density();
-        h.setData(i, thrm.gas->enthalpy_mass());
+        h.setData(I[i], thrm.gas->enthalpy_mass());
         grd.dx[i] = dxu*ρu[i]/ρ[i];
         grd.xpos[i] = (i==0 ? 0.5*grd.dx[0] : grd.xpos[i-1] + 0.5*(grd.dx[i-1]+grd.dx[i]));
     }

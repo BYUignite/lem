@@ -60,4 +60,7 @@ class Variable_ygas : public Variable {
         std::vector<std::vector<double>> getFluxes(const Grid &grd,
                                                    const Variable &h,
                                                    Thermo &thrm);
+        std::vector<std::vector<double>> getFluxes_unityLe(const Grid &grd,
+                                                           const Variable &h,
+                                                           Thermo &thrm);
 };

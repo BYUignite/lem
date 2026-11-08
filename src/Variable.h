@@ -21,6 +21,7 @@ class Variable {
         std::string name;
         BC          bc;
         VT          vt;
+        bool        unityLe = false;
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
@@ -35,9 +36,10 @@ class Variable {
                                   const Variable &y,
                                   const std::vector<std::vector<double>> &jflx,
                                   Thermo &thrm) {}
-        virtual std::vector<std::vector<double>>   setRateTrn(const Grid &grd,
-                                                              const Variable &h,
-                                                              Thermo &thrm) { return std::vector<std::vector<double>>(); }
+        virtual std::vector<std::vector<double>> 
+                       setRateTrn(const Grid &grd,
+                                  const Variable &h,
+                                  Thermo &thrm) { return std::vector<std::vector<double>>(); }
         virtual void   advanceTrn(const Grid &grd, double dt) {}
         virtual void   advanceRxn( const Grid &grd, double dt, batchReactor &brxr, Variable &h, double P) {}
         virtual double getData(const size_t i) const { return 0; }
@@ -48,5 +50,4 @@ class Variable {
         virtual double* getDataPtr(const size_t igrd) { return nullptr; }
         virtual double getRateTrn(const size_t i) const { return 0; }
         virtual double getRateTrn(const size_t igrd, const size_t ivar) const { return 0; }
-
 };

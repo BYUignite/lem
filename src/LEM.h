@@ -47,6 +47,8 @@ class LEM {
 
         std::shared_ptr<batchReactor>          brxr;
 
+        bool                                   strang;
+
         //-------------
 
 

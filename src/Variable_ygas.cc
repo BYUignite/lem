@@ -28,10 +28,10 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd,
 
     //----------- boundary conditions
 
-    YAML::Node ifile = YAML::LoadFile("../input/input.yaml")["Vars"]["ygas"];
+    YAML::Node ifile = YAML::LoadFile("../input/input.yaml");
 
-    char loType = ifile["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
-    char hiType = ifile["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
+    char loType = ifile["Vars"]["ygas"]["BC"]["loType"].as<char>(); // left boundary condition type (d, n, or p)
+    char hiType = ifile["Vars"]["ygas"]["BC"]["hiType"].as<char>(); // left boundary condition type (d, n, or p)
     bc.loType = loType=='D' ? BCT::D : (loType=='N' ? BCT::N : BCT::P);
     bc.hiType = hiType=='D' ? BCT::D : (hiType=='N' ? BCT::N : BCT::P);
 
@@ -43,21 +43,153 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd,
         bc.hi.resize(nsp);
 
         if(bc.loType == BCT::D)
-            bc.lo = thrm.y0;
+            bc.lo = ifile["Vars"]["ygas"]["BC"]["lo"].as<string>() == "Y0" ? thrm.y0 : thrm.y1;
         else if(bc.loType == BCT::N)
-            bc.lo = vector<double>(nsp, ifile["BC"]["lo"].as<double>());
+            bc.lo = vector<double>(nsp, ifile["Vars"]["ygas"]["BC"]["lo"].as<double>());
 
         if(bc.hiType == BCT::D)
-            bc.hi = thrm.y1;
+            bc.hi = ifile["Vars"]["ygas"]["BC"]["hi"].as<string>() == "Y0" ? thrm.y0 : thrm.y1;
         else if(bc.hiType == BCT::N)
-            bc.hi = vector<double>(nsp, ifile["BC"]["hi"].as<double>());
+            bc.hi = vector<double>(nsp, ifile["Vars"]["ygas"]["BC"]["hi"].as<double>());
     }
 
-    //----------- initialize data: todo
+    //----------- 
+
+    unityLe = ifile["unityLe"].as<bool>();
+
+    //----------- initialize data: (redone in LEM)
 
     for(size_t i=0; i<data.size(); i++)
         data[i] = i < data.size()/2 ? thrm.y0 : thrm.y1;
+}
 
+////////////////////////////////////////////////////////////////////////////////
+// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
+//
+// 0   1   2   3   4
+// | * | * | * | * |
+//   0   1   2   3 
+//
+// j_i = -rho*D_i*grad(y_i) - rho*D_i*y_i/M * grad(M)
+
+vector<vector<double>> Variable_ygas::getFluxes_unityLe(const Grid &grd,
+                                                        const Variable &h,
+                                                        Thermo &thrm) {
+    /////////////////
+
+    vector<vector<double>> flux(grd.ngrd+1, vector<double>(nsp));
+    const vector<size_t>   &I = grd.I;
+
+    auto gas = thrm.gas;
+    auto trn = thrm.trn;
+
+    size_t ngrd = grd.ngrd;
+
+    ///////////////// cell center rho, D, M
+
+    vector<double> rhoD(ngrd);
+
+    for(int i=0; i<ngrd; i++) {
+        gas->setMassFractions_NoNorm(y[I[i]].data());
+        gas->setState_HP(h.getData(I[i]), gas->pressure());
+        rhoD[i] = trn->thermalConductivity()/gas->cp_mass();
+    }
+
+    ///////////////// interpolate to faces
+
+    vector<vector<double>> yf(ngrd+1, vector<double>(nsp));
+    vector<double>         rhoDf(ngrd+1);
+
+    //--------------- interior
+
+    double f;                                       // interpolation factor
+    for(size_t i=1; i<ngrd; i++) {                  // interior faces
+        f = grd.dx[i-1]/(grd.dx[i-1] + grd.dx[i]);  // interpolation factor
+        rhoDf[i] = rhoD[i-1]*(1.0-f) + rhoD[i]*f;
+        for(size_t k=0; k<nsp; k++)
+            yf[i][k] = y[I[i-1]][k]*(1.0-f) + y[I[i]][k]*f;
+    }
+
+    //--------------- boundaries (lo)
+
+    if(bc.loType == BCT::P) {
+        f = grd.dx.back()/(grd.dx.back() + grd.dx[0]);  // interpolation factor
+        rhoDf[0] = rhoD.back()*(1.0-f) + rhoD[0]*f;
+        for(size_t k=0; k<nsp; k++)
+            yf[0][k] = y[I.back()][k]*(1.0-f) + y[I[0]][k]*f;
+    }
+    else if(bc.loType == BCT::D) {
+        yf[0] = bc.lo;
+        gas->setMassFractions_NoNorm(yf[0].data());
+        gas->setState_HP(h.bc.lo[0], gas->pressure());
+        rhoDf[0] = trn->thermalConductivity()/gas->cp_mass();
+    }
+    // BCT::N not needed
+
+    //--------------- boundaries (hi)
+
+    if(bc.hiType == BCT::P) {
+        rhoDf.back() = rhoDf[0];
+        yf.back() = yf[0];
+    }
+    else if(bc.hiType == BCT::D) {
+        yf.back() = bc.hi;
+        gas->setMassFractions_NoNorm(yf.back().data());
+        gas->setState_HP(h.bc.hi[0], gas->pressure());
+        rhoDf.back() = trn->thermalConductivity()/gas->cp_mass();
+    }
+    // BCT::N not needed
+
+    ///////////////// fluxes
+
+    //--------------- interior
+
+    double gradY;
+    double gfac;
+    for(size_t i=1; i<ngrd; i++) {
+        gfac = 2.0/(grd.dx[i-1]+grd.dx[i]);
+        for(size_t k=0; k<nsp; k++) {
+            gradY = (y[I[i]][k] - y[I[i-1]][k]) * gfac;
+            flux[i][k] = -rhoDf[i]*gradY;
+        }
+    }
+
+    //--------------- boundaries (lo)
+
+    if(bc.loType == BCT::N)
+        flux[0] = bc.lo;
+    else if(bc.loType == BCT::P) {
+        gfac = 2.0/(grd.dx[0]+grd.dx.back());
+        for(size_t k=0; k<nsp; k++) {
+            gradY = (y[I[0]][k] - y[I.back()][k]) * gfac;
+            flux[0][k] = -rhoDf[0]*gradY;
+        }
+    }
+    else {   // BCT::D
+        gfac = 2.0/grd.dx[0];
+        for(size_t k=0; k<nsp; k++) {
+            gradY = (y[I[0]][k] - yf[0][k]) * gfac;
+            flux[0][k] = -rhoDf[0]*gradY;
+        }
+    }
+
+    //--------------- boundaries (hi)
+
+    if(bc.hiType == BCT::N)
+        flux.back() = bc.hi;
+    else if(bc.hiType == BCT::P)
+        flux.back() = flux[0];
+    else {   // BCT::D
+        gfac = 2.0/grd.dx.back();
+        for(size_t k=0; k<nsp; k++) {
+            gradY = (yf.back()[k] - y[I.back()][k]) * gfac;
+            flux.back()[k] = -rhoDf.back()*gradY;
+        }
+    }
+
+    //---------------
+
+    return flux;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -72,11 +204,15 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd,
 vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
                                                 const Variable &h,
                                                 Thermo &thrm) {
+    /////////////////
+
+    if(unityLe)
+        return getFluxes_unityLe(grd, h, thrm);
 
     /////////////////
 
-    vector<vector<double>>        flux(grd.ngrd+1, vector<double>(nsp));
-    const vector<size_t>         &I = grd.I;
+    vector<vector<double>> flux(grd.ngrd+1, vector<double>(nsp));
+    const vector<size_t>   &I = grd.I;
 
     auto gas = thrm.gas;
     auto trn = thrm.trn;

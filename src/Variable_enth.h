@@ -46,4 +46,7 @@ class Variable_enth : public Variable {
                                       const Variable &y,
                                       const std::vector<std::vector<double>> &jflx,
                                       Thermo &thrm);
+        std::vector<double> getFluxes_unityLe(const Grid &grd,
+                                              const Variable &y,
+                                              Thermo &thrm);
 };

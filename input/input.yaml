@@ -1,38 +1,44 @@
-Ldomain:  0.01       # domain length (m)
-Li:       0.01       # integral scale (m)
-k:        0.5        # turbulent kinetic energy (m2/s2)
-nu:       1.5E-5     # kinematic viscosity (m2/s)
-tRun:     0.05        # run time (s)
-N_eta:    10.76      # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
-C_lambda: 15         # tuned model parameter ibid.
-dtFactor: 0.01        # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
-dtWrite:  0.001      # time between output file
+Ldomain:     0.01      # domain length (m)
+Li:          0.01      # integral scale (m)
+k:           0.5       # turbulent kinetic energy (m2/s2)
+nu:          1.5E-5    # kinematic viscosity (m2/s)
+tRun:        0.05      # run time (s)
+N_eta:       10.76     # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
+C_lambda:    15        # tuned model parameter ibid.
+dtFactor:    0.2       # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
+dtWrite:     0.001     # time between output file
+unityLe:     true      # true for unity Lewis numbers (GRI ran ~ 4x faster with unityLe=true)
 
 thermo: 
-    mech: "gri30.yaml"    # cantera mechanism
-    P:    101325          # system pressure (Pa)
+    mech: "gri30.yaml"      # cantera mechanism
+    P:    101325            # system pressure (Pa)
     T0:   300
     X0:   "O2:2, N2:7.52"
     T1:   300
     X1:   "CH4:1"
 IC:
-    tanh_width: 0.001
-    xc_mixf: 0.5     # fraction of Ldomain 
+    mixf_profile: "tanh"    # "tanh", "linear", "block"
+    tanh_width: 0.002       # for tanh or block (transition width)
+    xc1_mixf: 0.6           # fraction of Ldomain; for tanh or block
+    xc2_mixf: 0.6           # fraction of Ldomain; for block
 
 Vars:
     scal:
-        D: 2.24E-5      # scalar diffusivity
+        D: 2.24E-5          # scalar diffusivity
         BC:
-            loType: D       # D for Dirichlet, N for Neumann, P for Periodic
-            hiType: D       # D for Dirichlet, N for Neumann, P for Periodic
+            loType: N       # D for Dirichlet, N for Neumann, P for Periodic
+            hiType: N       # D for Dirichlet, N for Neumann, P for Periodic
             lo:     0.0     # D or N value (not needed for P)
-            hi:     1.0     # D or N value (not needed for P)
+            hi:     0.0     # D or N value (not needed for P)
     ygas:
         BC:
-            loType: D         # D (use thermo: X0); N (set lo, single value); P
-            hiType: D         # D (use thermo: X1); N (set hi, single value); P
+            loType: N       # D (use thermo: X0); N (set lo, single value); P
+            hiType: N       # D (use thermo: X1); N (set hi, single value); P
+            lo:     0.0     # set for D or N not P; value for D is "Y0" or "Y1" corresponding to X0 or X1; value for N is a double applied to all
+            hi:     0.0     # set for D or N not P; value for D is "Y0" or "Y1" corresponding to X0 or X1; value for N is a double applied to all
     enth:
         BC:
-            loType: D         # D (use thermo: X0 and T0); N (set lo); P
-            hiType: D         # D (use thermo: X1 and T1); N (set hi); P
-
+            loType: N       # D (use thermo: X0 and T0); N (set lo); P
+            hiType: N       # D (use thermo: X1 and T1); N (set hi); P
+            lo:     0.0     # set for D or N not P; value for D is "h0" or "h1" corresponding to X0, T0; value for N is a double
+            hi:     0.0     # set for D or N not P; value for D is "h0" or "h1" corresponding to X1, T1; value for N is a double
