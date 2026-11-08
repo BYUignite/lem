@@ -5,7 +5,7 @@ nu:          1.5E-5    # kinematic viscosity (m2/s)
 tRun:        0.05      # run time (s)
 N_eta:       10.76     # tuned model parameter T. Smith, S. Menon; CST 128:99-130 1997, https://doi.org/10.1080/00102209708935706
 C_lambda:    15        # tuned model parameter ibid.
-dtFactor:    0.2       # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
+dtFactor:    0.5       # multiply the stable timestep size by this factor (dt = dtfactor*dx*dx/D/2)
 dtWrite:     0.001     # time between output file
 unityLe:     true      # true for unity Lewis numbers (GRI ran ~ 4x faster with unityLe=true)
 
