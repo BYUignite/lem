@@ -10,11 +10,14 @@ using namespace std;
 using namespace Cantera;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Constructor
-// @param _name variable name
-// @param _ngrd size of data array
+/// @brief Constructor for Variable_enth.
+///
+/// @param _name @input Variable name.
+/// @param _ngrd @input Number of grid cells.
+/// @param thrm  @input Thermo object reference.
+////////////////////////////////////////////////////////////////////////////////
 
-Variable_enth::Variable_enth(const string _name, const size_t _ngrd,
+Variable_enth::Variable_enth(const std::string _name, const size_t _ngrd,
                              const Thermo &thrm) :
     Variable(_name),
     h(data)
@@ -56,12 +59,20 @@ Variable_enth::Variable_enth(const string _name, const size_t _ngrd,
         data[i] = i < data.size()/2 ? thrm.h0 : thrm.h1;
 }
 
+//////////////////////////////////////////////////////////////////////////////////
+/// @brief Computes enthalpy diffusive fluxes on cell faces assuming unity Lewis number.
+///
+/// @verbatim
+/// 0   1   2   3   4
+/// | * | * | * | * |
+///   0   1   2   3 
+/// @endverbatim
+///
+/// @param grd  @input Grid object.
+/// @param y    @input Species mass fraction variable.
+/// @param thrm @inout Thermo object.
+/// @return Vector of enthalpy fluxes at cell faces.
 ////////////////////////////////////////////////////////////////////////////////
-// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
-//
-// 0   1   2   3   4
-// | * | * | * | * |
-//   0   1   2   3 
 
 std::vector<double> Variable_enth::getFluxes_unityLe(const Grid &grd,
                                                      const Variable &y,
@@ -167,11 +178,20 @@ std::vector<double> Variable_enth::getFluxes_unityLe(const Grid &grd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
-//
-// 0   1   2   3   4
-// | * | * | * | * |
-//   0   1   2   3 
+/// @brief Computes enthalpy diffusive fluxes on cell faces (general or unity Lewis number).
+///
+/// @verbatim
+/// 0   1   2   3   4
+/// | * | * | * | * |
+///   0   1   2   3 
+/// @endverbatim
+///
+/// @param grd  @input Grid object.
+/// @param y    @input Species mass fraction variable.
+/// @param jflx @input Species diffusive mass fluxes at cell faces.
+/// @param thrm @inout Thermo object.
+/// @return Vector of enthalpy fluxes at cell faces.
+////////////////////////////////////////////////////////////////////////////////
 
 std::vector<double> Variable_enth::getFluxes(const Grid &grd,
                                              const Variable &y,
@@ -310,12 +330,16 @@ std::vector<double> Variable_enth::getFluxes(const Grid &grd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Set dmixf/dt at each cell on the physical ordered grid
-// Values are on physical grid (no index array mapping here)
-// Rate computed at point i should be applied to cell I[i]
-// 0   1   2   3   4        // (little pictures help follow the code :-)
-// | * | * | * | * |
-//   0   1   2   3 
+/// @brief Computes the enthalpy diffusive transport rate at each cell on the physical grid.
+///
+/// Values are on the physical grid (no index array mapping here).
+/// Rate computed at point `i` should be applied to cell `I[i]`.
+///
+/// @param grd  @input Grid object.
+/// @param y    @input Species mass fraction variable.
+/// @param jflx @input Species diffusive mass fluxes at cell faces.
+/// @param thrm @inout Thermo object.
+////////////////////////////////////////////////////////////////////////////////
 
 void Variable_enth::setRateTrn(const Grid &grd,
                                const Variable &y,
@@ -331,8 +355,11 @@ void Variable_enth::setRateTrn(const Grid &grd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Advance one Explicit Euler step of size dt
-// @param dt timestep size
+/// @brief Advances the enthalpy field by one Explicit Euler step of size `dt`.
+///
+/// @param grd @input Grid object.
+/// @param dt  @input Timestep size (s).
+////////////////////////////////////////////////////////////////////////////////
 
 void Variable_enth::advanceTrn(const Grid &grd, double dt) {
     for(size_t i=0; i<data.size(); i++)

@@ -24,15 +24,20 @@ using namespace std;
 double regrid(Thermo &thrm, Grid &grd, vector<double> &ρ, Variable &h, Variable &y);
 
 ////////////////////////////////////////////////////////////////////////////////
-// Constructor
-// @param _Ldomain    domain size (m)
-// @param _Li         integral length, largest eddy size (m)
-// @param _k          turbulent kinetic energy (m2/s2)
-// @param _nu         kinematic viscosity (m2/s)
-// @param _N_eta      model parameter (-)
-// @param _C_lambda   model parameter (-)
-// @param _dtFactor   multiplies stable step size for diffusion
-// @param _dataDir    directory for output files
+/// @brief Constructor for the LEM class.
+///
+/// Initializes the 1D grid, random number generator, eddy rate parameters,
+/// thermochemistry, transported variables, and initial reacting profiles.
+///
+/// @param _Ldomain  @input Domain size (m).
+/// @param _Li       @input Integral length, largest eddy size (m).
+/// @param _k        @input Turbulent kinetic energy (m2/s2).
+/// @param _nu       @input Kinematic viscosity (m2/s).
+/// @param _N_eta    @input Kolmogorov scale model parameter (-).
+/// @param _C_lambda @input Eddy frequency model parameter (-).
+/// @param _dtFactor @input Multiplier for the stable diffusive step size.
+/// @param _dataDir  @input Directory for output files.
+////////////////////////////////////////////////////////////////////////////////
 
 LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
          const double _N_eta, const double _C_lambda, const double _dtFactor, const string _dataDir) {
@@ -104,22 +109,26 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Triplet map the vector of cells
-// @param istart is the starting cell index of the eddy
-// @param ntm is the number of cells in the eddy (should be a multiple of three)
-// @param I is the index array that is mapped
-//
-// 0   1 | 2  3 | 4   5    initial cells
-// 0   3 | 1  4 | 2   5    rearranged, but center is not reversed yet
-// 0   3 | 4  1 | 2   5    reverse the center cell
-// 
-// 0   1   2 | 3   4   5 | 6   7   8
-// 0   3   6 | 1   4   7 | 2   5   8
-// 0   3   6 | 7   4   1 | 2   5   8
-// 
-// 0   1   2   3 | 4   5   6   7  | 8  9  10  11
-// 0   3   6   9 | 1   4   7   10 | 2  5   8  11
-// 0   3   6   9 | 10  7   4    1 | 2  5   8  11
+/// @brief Applies a discrete triplet map to rearrange cells within an eddy.
+///
+/// @verbatim
+/// 0   1 | 2  3 | 4   5    initial cells
+/// 0   3 | 1  4 | 2   5    rearranged, but center is not reversed yet
+/// 0   3 | 4  1 | 2   5    reverse the center cell
+/// 
+/// 0   1   2 | 3   4   5 | 6   7   8
+/// 0   3   6 | 1   4   7 | 2   5   8
+/// 0   3   6 | 7   4   1 | 2   5   8
+/// 
+/// 0   1   2   3 | 4   5   6   7  | 8  9  10  11
+/// 0   3   6   9 | 1   4   7   10 | 2  5   8  11
+/// 0   3   6   9 | 10  7   4    1 | 2  5   8  11
+/// @endverbatim
+///
+/// @param istart @input Starting cell index of the eddy.
+/// @param nEddy  @input Number of cells in the eddy (must be a multiple of 3).
+/// @param I      @inout Index array that is mapped.
+////////////////////////////////////////////////////////////////////////////////
 
 void LEM::tripletMap(const size_t istart, const size_t nEddy, vector<size_t> &I) {
 
@@ -154,10 +163,12 @@ void LEM::tripletMap(const size_t istart, const size_t nEddy, vector<size_t> &I)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Sample an eddy position (cell index) and size (in cells)
-// The eddy size will be a multiple of 3, and >= 6.
-// Assuming uniform grid spacing
-// @return a tuple of the starting index, and number of cells in the eddy.
+/// @brief Samples an eddy position (cell index) and size (in cells).
+///
+/// The eddy size will be a multiple of 3 and >= 6, assuming uniform grid spacing.
+///
+/// @return A tuple of the starting cell index and the number of cells in the eddy.
+////////////////////////////////////////////////////////////////////////////////
 
 tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 
@@ -193,17 +204,20 @@ tuple<size_t, size_t> LEM::sampleEddyLocationSize() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Sample time of next eddy event
-// @return time of next eddy event
+/// @brief Samples the occurrence time of the next eddy event from a Poisson process.
+///
+/// @return Simulation time of the next eddy event (s).
+////////////////////////////////////////////////////////////////////////////////
 
 double LEM::sampleEddyTime() {
     return time + -log(rand01(MT))/eddyRate;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @brief Computes the minimum transport-based timestep size for explicit Euler stability.
 ///
-/// minimum transport-based timestep size (explicit euler stability)
-/// @param grd Grid object
+/// @return Stable diffusive timestep size @f$\Delta t_{\min} = 0.5 \min(\Delta x^2 / D)@f$.
+////////////////////////////////////////////////////////////////////////////////
 
 double LEM::get_dtmin() { 
 
@@ -229,9 +243,11 @@ double LEM::get_dtmin() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Solve LEM system
-// @param tRun run time to solve for
-// @param dtWrite time between output files (passed through to advanceTransportEquations)
+/// @brief Main driver loop to solve the LEM system up to `tRun`.
+///
+/// @param tRun    @input Total simulation run time (s).
+/// @param dtWrite @input Time interval between output files (s).
+////////////////////////////////////////////////////////////////////////////////
 
 void LEM::solve(const double tRun, const double dtWrite) {
 
@@ -259,9 +275,14 @@ void LEM::solve(const double tRun, const double dtWrite) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Solve ODE system of the form dphi/dt = -div(flux) + S
-// @param tAdvanceTo: advance from current time (time) to tAdvanceTo; at end time = tAdvanceTo
-// @param dtWrite time between output files
+/// @brief Advances the transport and reaction equations from current `time` to `tAdvanceTo`.
+///
+/// Solves the operator-split system (diffusive transport and chemical kinetics)
+/// with variable-density grid updates and conservative regridding.
+///
+/// @param tAdvanceTo @input Target simulation time to advance to (s).
+/// @param dtWrite    @input Time interval between output files (s).
+////////////////////////////////////////////////////////////////////////////////
 
 void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrite) {
 
@@ -337,7 +358,9 @@ void LEM::advanceTransportEquations(const double tAdvanceTo, const double dtWrit
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Set density field
+/// @brief Computes and returns the density field across the grid.
+///
+/// @return Vector of cell densities (kg/m3).
 ////////////////////////////////////////////////////////////////////////////////
 
 vector<double> LEM::set_rho_field() {
@@ -352,7 +375,9 @@ vector<double> LEM::set_rho_field() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Set temperature field
+/// @brief Computes and returns the temperature field across the grid.
+///
+/// @return Vector of cell temperatures (K).
 ////////////////////////////////////////////////////////////////////////////////
 
 vector<double> LEM::set_T_field() {
@@ -367,7 +392,9 @@ vector<double> LEM::set_T_field() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Set mixture fraction field
+/// @brief Computes and returns the Bilger mixture fraction field across the grid.
+///
+/// @return Vector of cell mixture fractions.
 ////////////////////////////////////////////////////////////////////////////////
 
 vector<double> LEM::set_mixf_field() {
@@ -379,8 +406,12 @@ vector<double> LEM::set_mixf_field() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Update grid cell sizes to preserve mass: 
-/// rho*dx = const --> dx_new = rho_old*dx_old/rho_new
+/// @brief Updates grid cell sizes to preserve cell mass after density changes.
+///
+/// Enforces @f$\rho \Delta x = \text{const} \implies \Delta x_{\text{new}} = \Delta x_{\text{old}} (\rho_{\text{old}} / \rho_{\text{new}})@f$.
+///
+/// @param rho_old @input Vector of cell densities prior to transport or reaction step.
+/// @param rho_new @input Vector of cell densities after transport or reaction step.
 ////////////////////////////////////////////////////////////////////////////////
 
 void LEM::update_grid(const vector<double> rho_old, const vector<double> rho_new) {
@@ -393,10 +424,11 @@ void LEM::update_grid(const vector<double> rho_old, const vector<double> rho_new
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Write data file
-/// @param dataDir: path to data directory
-/// @param time: time of file (s)
-/// @param prefix: file name prefix string (defaults to "data")
+/// @brief Writes the current simulation state to a sequentially numbered output file.
+///
+/// @param dataDir @input Path to the output data directory.
+/// @param time    @input Current simulation time (s).
+/// @param prefix  @input Filename prefix string (defaults to `"data"`).
 ////////////////////////////////////////////////////////////////////////////////
 
 void LEM::writeDataFile(const std::string dataDir, const double time, const string prefix) {
@@ -453,8 +485,7 @@ void LEM::writeDataFile(const std::string dataDir, const double time, const stri
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Initialize reacting variables
-/// Use adiabatic equilibrium
+/// @brief Initializes reacting variables (`enth` and `ygas`) using adiabatic equilibrium.
 ////////////////////////////////////////////////////////////////////////////////
 
 void LEM::initialize_vars_reaction() {

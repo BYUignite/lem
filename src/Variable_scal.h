@@ -4,6 +4,15 @@
 #include "Grid.h"
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @file Variable_scal.h
+/// @brief Passive scalar variable class for LEM.
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Class implementing a transported passive scalar variable (`VT::scal`).
+///
+/// TODO: Add detailed description of passive scalar transport.
+////////////////////////////////////////////////////////////////////////////////
 
 class Variable_scal : public Variable {
 
@@ -12,7 +21,7 @@ class Variable_scal : public Variable {
     private: 
     
         std::vector<double> data;            ///< data for scal variables, like mixf, enthalpy
-        std::vector<double> rateTrn;
+        std::vector<double> rateTrn;         ///< diffusive transport rate (d(scal)/dt)
         double D;                            ///< diffusivity (m2/s)
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////

@@ -3,13 +3,13 @@
 using namespace std;
 
 ///////////////////////////////////////////////////////////////////////////////
-/// \brief Constructor for batchReactor.
+/// @brief Constructor for batchReactor.
 /// 
-/// Initializes a batch reactor object using Cantera solution for simulations.
+/// Initializes a batch reactor object using Cantera thermochemistry and kinetics objects.
 /// 
-/// \param cantSol A shared pointer to a Cantera solution object.
-/// 
-///////////////////////////////////////////////////////////////////////
+/// @param _gas @input Shared pointer to a Cantera ThermoPhase object.
+/// @param _kin @input Shared pointer to a Cantera Kinetics object.
+///////////////////////////////////////////////////////////////////////////////
 
 batchReactor::batchReactor(shared_ptr<Cantera::ThermoPhase> _gas,
                            shared_ptr<Cantera::Kinetics>    _kin) : 
@@ -24,12 +24,12 @@ batchReactor::batchReactor(shared_ptr<Cantera::ThermoPhase> _gas,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// \brief Simulates a reaction in the batch reactor.
+/// @brief Simulates a constant-pressure, adiabatic reaction in the batch reactor.
 /// 
-/// \param h enthalpy of the reactor (J/kg)
-/// \param y species mass fractions
-/// \param tRun run time (s)
-///
+/// @param h    @input Specific enthalpy of the reactor (J/kg).
+/// @param P    @input Pressure of the reactor (Pa).
+/// @param y    @inout Vector of species mass fractions.
+/// @param tRun @input Integration time duration (s).
 ///////////////////////////////////////////////////////////////////////////////
 
 void batchReactor::react(double h, double P, std::vector<double> &y, const double tRun) {
@@ -52,13 +52,13 @@ void batchReactor::react(double h, double P, std::vector<double> &y, const doubl
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// \brief Evaluates the reaction rates.
+/// @brief Evaluates the species mass fraction ODE right-hand side (`dY/dt`) for CVODE.
 /// 
-/// \param t Time.
-/// \param vars Variables.
-/// \param dvarsdt Derivatives of variables with respect to time.
-/// \param not_used Unused parameter.
-/////////////////////////////////////////////////////////////////////////////////
+/// @param t        @input Current integration time (s).
+/// @param vars     @input Array of current species mass fractions.
+/// @param dvarsdt  @output Array of time derivatives of species mass fractions (1/s).
+/// @param not_used @input Unused sensitivity parameter array required by `Cantera::FuncEval`.
+///////////////////////////////////////////////////////////////////////////////
 
 void batchReactor::eval(double t, double *vars, double *dvarsdt, double *not_used) {
     // Set mass fractions and state

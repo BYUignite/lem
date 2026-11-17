@@ -8,8 +8,18 @@
 #include "Thermo.h"
 #include "batchReactor.h"
 
-enum class VT { scal, enth, ygas, size };         ///< Dirichlet, Neumann, Periodic
+////////////////////////////////////////////////////////////////////////////////
+/// @file Variable.h
+/// @brief Abstract base class for transported variables in LEM.
+////////////////////////////////////////////////////////////////////////////////
 
+/// @brief Enumeration of variable types.
+enum class VT { scal, enth, ygas, size };         ///< Scalar, Enthalpy, Gas species
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Base class for transported and reacting variables on the 1D LEM grid.
+///
+/// TODO: Add detailed description of the Variable interface.
 ////////////////////////////////////////////////////////////////////////////////
 
 class Variable {
@@ -18,10 +28,10 @@ class Variable {
 
     public: 
     
-        std::string name;
-        BC          bc;
-        VT          vt;
-        bool        unityLe = false;
+        std::string name;              ///< variable name
+        BC          bc;                ///< boundary condition object
+        VT          vt;                ///< variable type identifier
+        bool        unityLe = false;   ///< flag indicating unity Lewis number assumption
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     

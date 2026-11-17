@@ -7,9 +7,11 @@
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Constructor
-// @param _name scalar name
-// @param _ngrd size of data array
+/// @brief Constructor for Variable_scal.
+///
+/// @param _name @input Scalar variable name.
+/// @param _ngrd @input Number of grid cells.
+////////////////////////////////////////////////////////////////////////////////
 
 Variable_scal::Variable_scal(const std::string _name, const size_t _ngrd) :
     Variable(_name),
@@ -43,11 +45,17 @@ Variable_scal::Variable_scal(const std::string _name, const size_t _ngrd) :
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
-//
-// 0   1   2   3   4
-// | * | * | * | * |
-//   0   1   2   3 
+/// @brief Computes diffusive fluxes on cell faces ordered on the physical grid.
+///
+/// @verbatim
+/// 0   1   2   3   4
+/// | * | * | * | * |
+///   0   1   2   3 
+/// @endverbatim
+///
+/// @param grd @input Grid object.
+/// @return Vector of diffusive fluxes at cell faces.
+////////////////////////////////////////////////////////////////////////////////
 
 vector<double> Variable_scal::getFluxes(const Grid &grd) {
 
@@ -90,12 +98,13 @@ vector<double> Variable_scal::getFluxes(const Grid &grd) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Set dmixf/dt at each cell on the physical ordered grid
-// Values are on physical grid (no index array mapping here)
-// Rate computed at point i should be applied to cell I[i]
-// 0   1   2   3   4        // (little pictures help follow the code :-)
-// | * | * | * | * |
-//   0   1   2   3 
+/// @brief Computes the diffusive transport rate at each cell on the physical grid.
+///
+/// Values are ordered on the physical grid (no index array mapping here).
+/// Rate computed at point `i` is applied to cell `I[i]`.
+///
+/// @param grd @input Grid object.
+////////////////////////////////////////////////////////////////////////////////
 
 void Variable_scal::setRateTrn(const Grid &grd) {
 
@@ -105,8 +114,11 @@ void Variable_scal::setRateTrn(const Grid &grd) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Advance one Explicit Euler step of size dt
-// @param dt timestep size
+/// @brief Advances the scalar field by one Explicit Euler diffusive step of size `dt`.
+///
+/// @param grd @input Grid object.
+/// @param dt  @input Timestep size (s).
+////////////////////////////////////////////////////////////////////////////////
 
 void Variable_scal::advanceTrn(const Grid &grd, double dt) {
     for(size_t i=0; i<data.size(); i++)

@@ -8,7 +8,8 @@ using namespace std;
 using namespace Cantera;
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Constructor
+/// @brief Default constructor for Thermo, reading stream parameters from `../input/input.yaml`.
+///////////////////////////////////////////////////////////////////////////////
 
 Thermo::Thermo() {
 
@@ -51,14 +52,15 @@ Thermo::Thermo() {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Constructor
+/// @brief Parameterized constructor for Thermo.
 ///
-/// @param _gas \input pointer to cantera ThermoPhase object (gas)
-/// @param _P   \input system pressure (Pa)
-/// @param _T0  \input temperature of stream 0
-/// @param _T1  \input temperature of stream 1
-/// @param x0   \input string mole fraction composition
-/// @param x1   \input string mole fraction composition
+/// @param mech @input Cantera mechanism file name.
+/// @param _P   @input System pressure (Pa).
+/// @param _T0  @input Temperature of stream 0 (K).
+/// @param _T1  @input Temperature of stream 1 (K).
+/// @param X0   @input Mole fraction composition string for stream 0.
+/// @param X1   @input Mole fraction composition string for stream 1.
+///////////////////////////////////////////////////////////////////////////////
 
 Thermo::Thermo(std::string mech, double _P, double _T0, double _T1, 
                 std::string X0, std::string X1) :
@@ -103,12 +105,13 @@ Thermo::Thermo(std::string mech, double _P, double _T0, double _T1,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Computes the temperature, enthalpy, and composition of mixing among streams.
+/// @brief Computes the temperature, enthalpy, and composition of mixing among streams.
 ///
-/// @param mixf \input mixture fraction, defines elemental composition.
-/// @param ymix \output mass fractions of products of complete combustion.
-/// @param hmix \output enthalpy of products of complete combustion.
-/// @param Tmix \output temperature of products of complete combustion.
+/// @param mixf @input Mixture fraction, defines elemental composition.
+/// @param ymix @output Mass fractions of the unreacted mixture.
+/// @param hmix @output Specific enthalpy of the unreacted mixture (J/kg).
+/// @param Tmix @output Temperature of the unreacted mixture (K).
+///////////////////////////////////////////////////////////////////////////////
 
 void Thermo::getMixingState(const double mixf, vector<double> &ymix,
                              double &hmix, double &Tmix){
@@ -124,9 +127,10 @@ void Thermo::getMixingState(const double mixf, vector<double> &ymix,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Set the gas state based on the mixture fraction
+/// @brief Sets the gas state based on the mixture fraction.
 ///
-/// @param mixf \input mixture fraction, defines elemental composition.
+/// @param mixf @input Mixture fraction, defines elemental composition.
+///////////////////////////////////////////////////////////////////////////////
 
 void Thermo::setGasMixingState(const double mixf){
 
@@ -140,12 +144,13 @@ void Thermo::setGasMixingState(const double mixf){
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Computes the temperature, enthalpy, and composition of equilibrium at the given mixf.
+/// @brief Computes the temperature, enthalpy, and composition of equilibrium at the given mixf.
 ///
-/// @param mixf \input mixture fraction, defines elemental composition.
-/// @param yeq \output mass fractions
-/// @param heq \output enthalpy
-/// @param Teq \output temperature
+/// @param mixf @input Mixture fraction, defines elemental composition.
+/// @param yeq  @output Equilibrium mass fractions.
+/// @param heq  @output Equilibrium specific enthalpy (J/kg).
+/// @param Teq  @output Equilibrium temperature (K).
+///////////////////////////////////////////////////////////////////////////////
 
 void Thermo::getEquilibrium_HP(const double mixf, vector<double> &yeq,
                                       double &heq, double &Teq){
@@ -168,12 +173,13 @@ void Thermo::getEquilibrium_HP(const double mixf, vector<double> &yeq,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Computes the enthalpy, and composition of equilibrium at the given mixf for given T
+/// @brief Computes the enthalpy and composition of equilibrium at the given mixf for a given T.
 ///
-/// @param mixf \input mixture fraction, defines elemental composition.
-/// @param Teq \input temperature
-/// @param yeq \output mass fractions
-/// @param heq \output enthalpy
+/// @param mixf @input Mixture fraction, defines elemental composition.
+/// @param Teq  @input Specified equilibrium temperature (K).
+/// @param yeq  @output Equilibrium mass fractions.
+/// @param heq  @output Equilibrium specific enthalpy (J/kg).
+///////////////////////////////////////////////////////////////////////////////
 
 void Thermo::getEquilibrium_TP(const double mixf, double Teq, 
                                       vector<double> &yeq, double &heq ){
@@ -194,13 +200,15 @@ void Thermo::getEquilibrium_TP(const double mixf, double Teq,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Computes the temperature, enthalpy, and composition of complete combustion at the given mixf.
-/// For nonpremixed flames (don't do anything funny, like have oxygen in the fuel stream)
+/// @brief Computes the temperature, enthalpy, and composition of complete combustion at the given mixf.
 ///
-/// @param mixf \input mixture fraction, defines elemental composition.
-/// @param ypcc \output mass fractions of products of complete combustion.
-/// @param hpcc \output enthalpy of products of complete combustion.
-/// @param Tpcc \output temperature of products of complete combustion.
+/// For nonpremixed flames (don't do anything funny, like have oxygen in the fuel stream).
+///
+/// @param mixf @input Mixture fraction, defines elemental composition.
+/// @param ypcc @output Mass fractions of products of complete combustion.
+/// @param hpcc @output Specific enthalpy of products of complete combustion (J/kg).
+/// @param Tpcc @output Temperature of products of complete combustion (K).
+///////////////////////////////////////////////////////////////////////////////
 
 void Thermo::getProdOfCompleteComb(const double mixf, vector<double> &ypcc,
                                     double &hpcc, double &Tpcc){
@@ -301,7 +309,8 @@ void Thermo::getProdOfCompleteComb(const double mixf, vector<double> &ypcc,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Set the stoichiometric mixture fraction using Bilger's definition */
+/// @brief Sets the stoichiometric mixture fraction using Bilger's definition.
+///////////////////////////////////////////////////////////////////////////////
 
 void Thermo::setStoicMixf() {
 
@@ -331,10 +340,11 @@ void Thermo::setStoicMixf() {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Sets the elements to have the correct Mass Fractions based on the specified array.
-/// @param y \input mass fraction array to use to get corresponding element fractions.
-/// @return vector of element mass fractions.
-
+/// @brief Sets the elements to have the correct mass fractions based on the specified array.
+///
+/// @param y @input Mass fraction array to use to get corresponding element fractions.
+/// @return Vector of element mass fractions.
+///////////////////////////////////////////////////////////////////////////////
 
 vector<double> Thermo::setElementMassFracs(const double *y) {
 
@@ -346,13 +356,14 @@ vector<double> Thermo::setElementMassFracs(const double *y) {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Get amount of moles for each element.
-/// @param x \input pointer to vector of species mole fractions.
-/// @param nOnotFromO2 \input number of moles of oxygen not from O2 (oxygen in the base fuel).
-/// @param nHnotFromH2O \input number of moles of hydrogen not from H2O.
-/// @param nCnotFromCO2 \input number of moles of carbon not from CO2.
-/// @return vector of element moles.
-
+/// @brief Gets the amount of moles for each element.
+///
+/// @param x            @input Pointer to vector of species mole fractions.
+/// @param nOnotFromO2  @output Number of moles of oxygen not from O2 (oxygen in the base fuel).
+/// @param nHnotFromH2O @output Number of moles of hydrogen not from H2O.
+/// @param nCnotFromCO2 @output Number of moles of carbon not from CO2.
+/// @return Vector of element moles.
+///////////////////////////////////////////////////////////////////////////////
 
 vector<double> Thermo::getElementMoles(const double *x,
                                         double &nOnotFromO2,
@@ -385,13 +396,15 @@ vector<double> Thermo::getElementMoles(const double *x,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-/// Compute the mixture fraction from the mass fractions using Bilger's mixf.
-/// Set doBeta01=true on first call to initialize members beta0, beta1.
+/// @brief Computes the mixture fraction from the mass fractions using Bilger's definition.
+///
+/// Set `doBeta01=true` on the first call to initialize members `beta0` and `beta1`.
 /// Later calls of this function only use the first parameter.
 /// 
-/// @param y \input vector of species mass fractions.
-/// @param doBeta01 \input flag=true on first call to set members beta0, beta1.
-/// @return mixture fraction
+/// @param y        @input Vector of species mass fractions.
+/// @param doBeta01 @input Flag (`true` on first call) to set members `beta0`, `beta1`.
+/// @return Mixture fraction.
+///////////////////////////////////////////////////////////////////////////////
 
 
 double Thermo::getMixtureFraction(const double *y, const bool doBeta01) {

@@ -11,6 +11,16 @@
 #include <memory>
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @file Variable_enth.h
+/// @brief Enthalpy variable class for LEM.
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Class implementing the transported specific enthalpy variable (`VT::enth`).
+///
+/// Supports both unity Lewis number and mixture-averaged differential diffusion
+/// enthalpy flux formulations.
+////////////////////////////////////////////////////////////////////////////////
 
 class Variable_enth : public Variable {
 
@@ -18,9 +28,9 @@ class Variable_enth : public Variable {
 
     private: 
 
-        std::vector<double> data;
-        std::vector<double> rateTrn;
-        std::vector<double> &h;       ///< referece to data
+        std::vector<double> data;     ///< specific enthalpy data array (J/kg)
+        std::vector<double> rateTrn;  ///< diffusive transport rate (dh/dt)
+        std::vector<double> &h;       ///< reference to data
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
 

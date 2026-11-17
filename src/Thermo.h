@@ -7,9 +7,16 @@
 #include <string>
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @file Thermo.h
+/// @brief Thermochemistry, transport, and two-stream mixture fraction helper class.
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Helper class for treating two-stream systems of nominally fuel and oxidizer.
 ///
-/// Helper class for treating two-stream systems of nominally fuel and oxidizer.
-///
+/// Holds pointers to Cantera `ThermoPhase`, `Kinetics`, and `Transport` objects
+/// and implements mixture fraction, mixing state, equilibrium, and complete
+/// combustion state calculations.
 ////////////////////////////////////////////////////////////////////////////////
 
 class Thermo {
@@ -18,9 +25,9 @@ class Thermo {
 
     //////////////////// DATA MEMBERS //////////////////////
 
-        std::shared_ptr<Cantera::ThermoPhase> gas;
-        std::shared_ptr<Cantera::Kinetics>    kin;
-        std::shared_ptr<Cantera::Transport>   trn;
+        std::shared_ptr<Cantera::ThermoPhase> gas; ///< Cantera thermochemistry object
+        std::shared_ptr<Cantera::Kinetics>    kin; ///< Cantera kinetics object
+        std::shared_ptr<Cantera::Transport>   trn; ///< Cantera transport object
 
         int                 nsp;             ///< number of species in gas mechanism
         double              P;               ///< pressure (Pa)
@@ -33,9 +40,9 @@ class Thermo {
 
         double              mixfStoic;       ///< stoichiometric mixture fraction
 
-                                             /// \fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
+                                             /// @fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
         double              beta0;           ///< mixf = (beta-beta0) / (beta1-beta0)
-                                             ///< \fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
+                                             /// @fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
         double              beta1;           ///< mixf = (beta-beta0) / (beta1-beta0)
 
         std::vector<double> gCHON;           ///< gammas, as in beta = sum_i (y_i*gamma_i)
@@ -44,7 +51,7 @@ class Thermo {
 
         Thermo();
 
-        Thermo(std::string mech, double P, double T0, double T1, 
+        Thermo(std::string mech, double _P, double _T0, double _T1, 
                 std::string X0, std::string X1);
 
         ~Thermo(){}

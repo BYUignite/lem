@@ -3,6 +3,16 @@
 #include <vector>
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @file Grid.h
+/// @brief 1D spatial grid representation for the Linear Eddy Model.
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Class representing the 1D spatial grid for LEM simulations.
+///
+/// Stores grid cell sizes, cell-center coordinates, and the permutation index
+/// array `I` used for triplet mapping.
+////////////////////////////////////////////////////////////////////////////////
 
 class Grid {
 
@@ -18,8 +28,15 @@ class Grid {
 
     //////////////////// CONSTRUCTOR FUNCTIONS
 
+        /// @brief Default constructor.
         Grid(){}
 
+        ////////////////////////////////////////////////////////////////////////
+        /// @brief Constructs a uniform 1D grid with the specified number of cells and domain length.
+        ///
+        /// @param _ngrd    @input Number of grid points on the domain.
+        /// @param _Ldomain @input Physical length of the domain (m).
+        ////////////////////////////////////////////////////////////////////////
         Grid(const size_t _ngrd, const double _Ldomain) :
             ngrd(_ngrd),
             Ldomain(_Ldomain),
