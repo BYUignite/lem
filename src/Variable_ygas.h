@@ -28,12 +28,12 @@ class Variable_ygas : public Variable {
 
     //////////////////// DATA MEMBERS //////////////////////
 
-        size_t                           nsp;      ///< number of species
+        size_t                           nsp;      ///< number of gas-phase species
 
     private: 
 
-        std::vector<std::vector<double>> data;     ///< data for vector variables, like yi, soot moments
-        std::vector<std::vector<double>> rateTrn;  ///< transport rate
+        std::vector<std::vector<double>> data;     ///< species mass fractions, indexed by cell and species
+        std::vector<std::vector<double>> rateTrn;  ///< species diffusive rates of change (1/s)
         std::vector<std::vector<double>> &y;       ///< reference to data
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////

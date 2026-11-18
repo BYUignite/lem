@@ -202,7 +202,9 @@ void Thermo::getEquilibrium_TP(const double mixf, double Teq,
 ///////////////////////////////////////////////////////////////////////////////
 /// @brief Computes the temperature, enthalpy, and composition of complete combustion at the given mixf.
 ///
-/// For nonpremixed flames (don't do anything funny, like have oxygen in the fuel stream).
+/// Assumes nonpremixed fuel and oxidizer streams. The mechanism must include
+/// the elements C, H, N, and O and species `H2O`, `N2`, and `O2`; `CO2` is used
+/// when it is present in the mechanism.
 ///
 /// @param mixf @input Mixture fraction, defines elemental composition.
 /// @param ypcc @output Mass fractions of products of complete combustion.
@@ -398,11 +400,12 @@ vector<double> Thermo::getElementMoles(const double *x,
 ///////////////////////////////////////////////////////////////////////////////
 /// @brief Computes the mixture fraction from the mass fractions using Bilger's definition.
 ///
-/// Set `doBeta01=true` on the first call to initialize members `beta0` and `beta1`.
-/// Later calls of this function only use the first parameter.
+/// Set `doBeta01=true` to initialize or refresh members `beta0` and `beta1`
+/// from the configured stream compositions. Calls with the default `false`
+/// value reuse those member values and compute the mixture fraction for `y`.
 /// 
 /// @param y        @input Vector of species mass fractions.
-/// @param doBeta01 @input Flag (`true` on first call) to set members `beta0`, `beta1`.
+/// @param doBeta01 @input Whether to initialize or refresh stream endpoint values `beta0`, `beta1`.
 /// @return Mixture fraction.
 ///////////////////////////////////////////////////////////////////////////////
 

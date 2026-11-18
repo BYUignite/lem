@@ -29,7 +29,7 @@ class Thermo {
         std::shared_ptr<Cantera::Kinetics>    kin; ///< Cantera kinetics object
         std::shared_ptr<Cantera::Transport>   trn; ///< Cantera transport object
 
-        int                 nsp;             ///< number of species in gas mechanism
+        int                 nsp;             ///< number of species in the gas mechanism
         double              P;               ///< pressure (Pa)
         double              T0;              ///< stream mixf=0 temperature (K)
         double              T1;              ///< stream mixf=1 temperature (K)
@@ -41,9 +41,9 @@ class Thermo {
         double              mixfStoic;       ///< stoichiometric mixture fraction
 
                                              /// @fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
-        double              beta0;           ///< mixf = (beta-beta0) / (beta1-beta0)
+        double              beta0;           ///< Bilger scalar for stream 0, used to normalize mixture fraction
                                              /// @fun{\text{mixf} = \frac{\beta-\beta_0}{\beta_1-\beta_0}}
-        double              beta1;           ///< mixf = (beta-beta0) / (beta1-beta0)
+        double              beta1;           ///< Bilger scalar for stream 1, used to normalize mixture fraction
 
         std::vector<double> gCHON;           ///< gammas, as in beta = sum_i (y_i*gamma_i)
 

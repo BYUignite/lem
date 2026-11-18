@@ -7,13 +7,16 @@
 /// @brief Boundary condition types and data structures for LEM variables.
 ////////////////////////////////////////////////////////////////////////////////
 
-/// @brief Enumeration of boundary condition types.
-enum class BCT { D, N, P, size };         ///< Dirichlet, Neumann, Periodic
+/// @brief Boundary condition types supported by LEM variables.
+enum class BCT { D, N, P, size };         ///< Dirichlet, Neumann, Periodic; `size` is a count sentinel.
 
 ////////////////////////////////////////////////////////////////////////////////
-/// @brief Struct storing boundary condition values and types for a variable.
+/// @brief Stores left and right boundary types and their associated values.
 ///
-/// TODO: Expand detailed description of boundary condition handling if needed.
+/// For Dirichlet conditions, values specify the boundary state. For Neumann
+/// conditions, values specify the imposed face flux. Periodic conditions do
+/// not use the value vectors. Vector-valued variables store one value per
+/// component; scalar variables store a single value.
 ////////////////////////////////////////////////////////////////////////////////
 
 struct BC {
@@ -22,8 +25,8 @@ struct BC {
 
     public: 
         
-        std::vector<double> lo;      ///< lo/left bc value
-        std::vector<double> hi;      ///< hi/right bc value
+        std::vector<double> lo;      ///< left boundary value or flux
+        std::vector<double> hi;      ///< right boundary value or flux
         BCT                 loType;  ///< lo/left boundary
         BCT                 hiType;  ///< hi/right boundary
 };

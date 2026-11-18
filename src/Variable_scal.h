@@ -11,7 +11,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// @brief Class implementing a transported passive scalar variable (`VT::scal`).
 ///
-/// TODO: Add detailed description of passive scalar transport.
+/// Uses a constant configured diffusivity and the variable's configured
+/// Dirichlet, Neumann, or periodic boundary conditions.
 ////////////////////////////////////////////////////////////////////////////////
 
 class Variable_scal : public Variable {
@@ -20,8 +21,8 @@ class Variable_scal : public Variable {
 
     private: 
     
-        std::vector<double> data;            ///< data for scal variables, like mixf, enthalpy
-        std::vector<double> rateTrn;         ///< diffusive transport rate (d(scal)/dt)
+        std::vector<double> data;            ///< scalar value for each data cell
+        std::vector<double> rateTrn;         ///< scalar diffusive transport rate (value/s)
         double D;                            ///< diffusivity (m2/s)
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////

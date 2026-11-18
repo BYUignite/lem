@@ -38,9 +38,9 @@ class LEM {
         std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
         std::mt19937                           MT;          ///< Mersenne Twister random number generator
 
-        double                                 eta;         ///< smallest eddy
-        double                                 Li;          ///< largest eddy
-        double                                 eddyRate;    ///< lambda * Ldomain
+        double                                 eta;         ///< modeled smallest eddy length (m)
+        double                                 Li;          ///< integral length / largest modeled eddy (m)
+        double                                 eddyRate;    ///< domain-wide eddy event rate (1/s)
 
         double                                 time;        ///< current simulation time
         double                                 dtFactor;    ///< diffusive timestep size factor

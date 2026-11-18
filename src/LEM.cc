@@ -165,7 +165,10 @@ void LEM::tripletMap(const size_t istart, const size_t nEddy, vector<size_t> &I)
 ////////////////////////////////////////////////////////////////////////////////
 /// @brief Samples an eddy position (cell index) and size (in cells).
 ///
-/// The eddy size will be a multiple of 3 and >= 6, assuming uniform grid spacing.
+/// Samples a physical eddy length, converts it to a cell count using the first
+/// cell width, and rounds that count to a multiple of three. Samples smaller
+/// than six cells are discarded. The conversion assumes uniform cell spacing;
+/// on a nonuniform grid the sampled count is still based on `grd.dx[0]`.
 ///
 /// @return A tuple of the starting cell index and the number of cells in the eddy.
 ////////////////////////////////////////////////////////////////////////////////
@@ -216,7 +219,9 @@ double LEM::sampleEddyTime() {
 ////////////////////////////////////////////////////////////////////////////////
 /// @brief Computes the minimum transport-based timestep size for explicit Euler stability.
 ///
-/// @return Stable diffusive timestep size @f$\Delta t_{\min} = 0.5 \min(\Delta x^2 / D)@f$.
+/// @return Half the minimum cell-width-squared divided by an effective species
+/// or thermal diffusivity (thermal diffusivity alone for unity-Le transport),
+/// @f$\Delta t_{\min}=0.5\min_i(\Delta x_i^2/D)@f$.
 ////////////////////////////////////////////////////////////////////////////////
 
 double LEM::get_dtmin() { 
