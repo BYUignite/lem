@@ -9,6 +9,21 @@ using namespace std;
 using namespace std::filesystem;
 
 ///////////////////////////////////////////////////////////////////////////////
+/// @file main.cc
+/// @brief Main driver program for running Linear Eddy Model (LEM) simulations.
+///
+/// Reads simulation parameters from `../input/input.yaml`, initializes the
+/// `LEM` object, and advances the simulation in time, writing output to
+/// `../data/<caseName>/`.
+///////////////////////////////////////////////////////////////////////////////
+
+///////////////////////////////////////////////////////////////////////////////
+/// @brief Main entry point for the LEM executable (`lem.x`).
+///
+/// @param nargs @input Number of command-line arguments.
+/// @param argv  @input Array of command-line argument strings (`argv[1]` is `caseName`).
+/// @return 0 on completion.
+///////////////////////////////////////////////////////////////////////////////
 
 int main(int nargs, char* argv[]) {
 

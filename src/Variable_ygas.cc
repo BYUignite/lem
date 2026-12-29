@@ -8,11 +8,14 @@ using namespace std;
 using namespace Cantera;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Constructor
-// @param _name variable name
-// @param _ngrd size of data array
+/// @brief Constructor for Variable_ygas.
+///
+/// @param _name @input Variable name.
+/// @param _ngrd @input Number of grid cells.
+/// @param thrm  @input Thermo object reference.
+////////////////////////////////////////////////////////////////////////////////
 
-Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd, 
+Variable_ygas::Variable_ygas(const std::string _name, const size_t _ngrd, 
                              const Thermo &thrm) :
     Variable(_name), 
     nsp(thrm.gas->nSpecies()),
@@ -64,13 +67,19 @@ Variable_ygas::Variable_ygas(const string _name, const size_t _ngrd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
-//
-// 0   1   2   3   4
-// | * | * | * | * |
-//   0   1   2   3 
-//
-// j_i = -rho*D_i*grad(y_i) - rho*D_i*y_i/M * grad(M)
+/// @brief Computes species diffusive mass fluxes on cell faces assuming unity Lewis number.
+///
+/// @verbatim
+/// 0   1   2   3   4
+/// | * | * | * | * |
+///   0   1   2   3 
+/// @endverbatim
+///
+/// @param grd  @input Grid object.
+/// @param h    @input Enthalpy variable.
+/// @param thrm @inout Thermo object.
+/// @return 2D vector of species diffusive fluxes at cell faces.
+////////////////////////////////////////////////////////////////////////////////
 
 vector<vector<double>> Variable_ygas::getFluxes_unityLe(const Grid &grd,
                                                         const Variable &h,
@@ -193,13 +202,19 @@ vector<vector<double>> Variable_ygas::getFluxes_unityLe(const Grid &grd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Get fluxes on cell faces, ordered on physical grid (no index array mapping here)
-//
-// 0   1   2   3   4
-// | * | * | * | * |
-//   0   1   2   3 
-//
-// j_i = -rho*D_i*grad(y_i) - rho*D_i*y_i/M * grad(M)
+/// @brief Computes species diffusive mass fluxes on cell faces (mixture-averaged or unity Le).
+///
+/// Uses mixture-averaged diffusion with mean molecular weight gradient and
+/// conservation correction flux:
+/// @f[
+/// j_i = -\rho D_i \nabla Y_i - \frac{\rho D_i Y_i}{M} \nabla M
+/// @f]
+///
+/// @param grd  @input Grid object.
+/// @param h    @input Enthalpy variable.
+/// @param thrm @inout Thermo object.
+/// @return 2D vector of species diffusive fluxes at cell faces.
+////////////////////////////////////////////////////////////////////////////////
 
 vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
                                                 const Variable &h,
@@ -362,12 +377,16 @@ vector<vector<double>> Variable_ygas::getFluxes(const Grid &grd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Set dmixf/dt at each cell on the physical ordered grid
-// Values are on physical grid (no index array mapping here)
-// Rate computed at point i should be applied to cell I[i]
-// 0   1   2   3   4        // (little pictures help follow the code :-)
-// | * | * | * | * |
-//   0   1   2   3 
+/// @brief Computes the species diffusive transport rates at each cell on the physical grid.
+///
+/// Values are on the physical grid (no index array mapping here).
+/// Rate computed at point `i` should be applied to cell `I[i]`.
+///
+/// @param grd  @input Grid object.
+/// @param h    @input Enthalpy variable.
+/// @param thrm @inout Thermo object.
+/// @return 2D vector of species diffusive fluxes at cell faces (reused by enthalpy transport).
+////////////////////////////////////////////////////////////////////////////////
 
 vector<vector<double>> Variable_ygas::setRateTrn(const Grid &grd,
                                                  const Variable &h,
@@ -384,8 +403,11 @@ vector<vector<double>> Variable_ygas::setRateTrn(const Grid &grd,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Advance one Explicit Euler step of size dt
-// @param dt timestep size
+/// @brief Advances species mass fractions by one Explicit Euler diffusive step of size `dt`.
+///
+/// @param grd @input Grid object.
+/// @param dt  @input Timestep size (s).
+////////////////////////////////////////////////////////////////////////////////
 
 void Variable_ygas::advanceTrn(const Grid &grd, double dt) {
 
@@ -395,8 +417,14 @@ void Variable_ygas::advanceTrn(const Grid &grd, double dt) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Advance one Explicit Euler step of size dt
-// @param dt timestep size
+/// @brief Advances chemical reactions in each grid cell over timestep `dt`.
+///
+/// @param grd  @input Grid object.
+/// @param dt   @input Timestep size (s).
+/// @param brxr @inout Batch reactor integrator object.
+/// @param h    @input Enthalpy variable.
+/// @param P    @input System pressure (Pa).
+////////////////////////////////////////////////////////////////////////////////
 void Variable_ygas::advanceRxn(const Grid &grd, double dt,
                                batchReactor &brxr, Variable &h, double P) {
 

@@ -13,6 +13,17 @@
 #include "batchReactor.h"
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @file LEM.h
+/// @brief Primary driver class for the Linear Eddy Model (LEM).
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Class implementing the Linear Eddy Model (LEM) for turbulent mixing and reacting flows.
+///
+/// Manages the 1D grid, transported variables (`scal`, `enth`, `ygas`), stochastic
+/// eddy sampling and triplet mapping, operator-split diffusive transport and
+/// chemical kinetics, and data output.
+////////////////////////////////////////////////////////////////////////////////
 
 class LEM {
 
@@ -27,9 +38,9 @@ class LEM {
         std::uniform_real_distribution<double> rand01;      ///< random on [0,1]; call as rand01(MT);
         std::mt19937                           MT;          ///< Mersenne Twister random number generator
 
-        double                                 eta;         ///< smallest eddy
-        double                                 Li;          ///< largest eddy
-        double                                 eddyRate;    ///< lambda * Ldomain
+        double                                 eta;         ///< modeled smallest eddy length (m)
+        double                                 Li;          ///< integral length / largest modeled eddy (m)
+        double                                 eddyRate;    ///< domain-wide eddy event rate (1/s)
 
         double                                 time;        ///< current simulation time
         double                                 dtFactor;    ///< diffusive timestep size factor
@@ -40,13 +51,13 @@ class LEM {
 
         Thermo                                 thrm;        ///< Thermo object
 
-        std::shared_ptr<Variable>              scal;
-        std::shared_ptr<Variable>              enth;
-        std::shared_ptr<Variable>              ygas;
+        std::shared_ptr<Variable>              scal;        ///< pointer to passive scalar variable
+        std::shared_ptr<Variable>              enth;        ///< pointer to enthalpy variable
+        std::shared_ptr<Variable>              ygas;        ///< pointer to gas species mass fraction variable
 
-        std::shared_ptr<batchReactor>          brxr;
+        std::shared_ptr<batchReactor>          brxr;        ///< pointer to batch reactor integrator
 
-        bool                                   strang;
+        bool                                   strang;      ///< flag indicating Strang splitting for transport and reaction
 
         //-------------
 
@@ -54,7 +65,7 @@ class LEM {
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
     
         LEM(const double _Ldomain, const double _Li, const double _k, const double _nu, 
-            const double _N_eta, const double _C_lambda, const double _dtfactor, const std::string _dataDir);
+            const double _N_eta, const double _C_lambda, const double _dtFactor, const std::string _dataDir);
 
         ~LEM(){}
 
@@ -71,8 +82,8 @@ class LEM {
 
         std::tuple<size_t, size_t> sampleEddyLocationSize();
         double                     sampleEddyTime();
-        void                       tripletMap(const size_t istart, const size_t ntm, std::vector<size_t> &I);
-        void                       advanceTransportEquations(const double dtAdvance, const double dtWrite);
+        void                       tripletMap(const size_t istart, const size_t nEddy, std::vector<size_t> &I);
+        void                       advanceTransportEquations(const double tAdvanceTo, const double dtWrite);
         std::vector<double>        set_rho_field();
         std::vector<double>        set_T_field();
         std::vector<double>        set_mixf_field();

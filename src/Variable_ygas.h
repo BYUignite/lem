@@ -13,18 +13,28 @@
 #include <memory>
 
 ////////////////////////////////////////////////////////////////////////////////
+/// @file Variable_ygas.h
+/// @brief Gas-phase species mass fraction variable class for LEM.
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+/// @brief Class implementing transported and reacting gas species mass fractions (`VT::ygas`).
+///
+/// Supports unity Lewis number and mixture-averaged diffusive transport as well
+/// as chemical reaction integration via `batchReactor`.
+////////////////////////////////////////////////////////////////////////////////
 
 class Variable_ygas : public Variable {
 
     //////////////////// DATA MEMBERS //////////////////////
 
-        size_t                           nsp;      ///< number of species
+        size_t                           nsp;      ///< number of gas-phase species
 
     private: 
 
-        std::vector<std::vector<double>> data;     ///< data for vector variables, like yi, soot moments
-        std::vector<std::vector<double>> rateTrn;  ///< transport rate
-        std::vector<std::vector<double>> &y;       ///< referece to data
+        std::vector<std::vector<double>> data;     ///< species mass fractions, indexed by cell and species
+        std::vector<std::vector<double>> rateTrn;  ///< species diffusive rates of change (1/s)
+        std::vector<std::vector<double>> &y;       ///< reference to data
 
     //////////////////// CONSTRUCTOR FUNCTIONS /////////////////
 
