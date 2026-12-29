@@ -33,7 +33,6 @@ class LEM {
 
         double                                 time;        ///< current simulation time
         double                                 dtFactor;    ///< diffusive timestep size factor
-        double                                 Dref;        ///< referenece diffusivity, used to set dt
 
         std::string                            dataDir;     ///< output directory
 

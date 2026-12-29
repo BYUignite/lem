@@ -14,7 +14,7 @@ class batchReactor : public Cantera::FuncEval {
 
 protected:
 
-    std::unique_ptr<Cantera::Integrator>  integrator; ///< Cantera cvode wrapper
+    std::unique_ptr<Cantera::Integrator>  integrator;   ///< Cantera cvode wrapper
 
     std::shared_ptr<Cantera::ThermoPhase> gas;          ///< Cantera thermo object
     std::shared_ptr<Cantera::Kinetics>    kin;          ///< Cantera kinetics object

@@ -89,8 +89,6 @@ LEM::LEM(const double _Ldomain, const double _Li, const double _k, const double 
 
     //-----------
 
-    Dref = _nu;
-
     strang = true;     // reaction dominates so two half steps of diffusion doesn't affect the cost
 
     //-----------
